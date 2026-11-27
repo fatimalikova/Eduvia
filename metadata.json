@@ -1,0 +1,6 @@
+{
+  "name": "Eduvia",
+  "description": "Eduvia — Müəllimlər və şagirdlər üçün süni intellekt dəstəkli müasir akademik imtahan və qiymətləndirmə platforması.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

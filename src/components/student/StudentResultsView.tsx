@@ -1,0 +1,240 @@
+import React from "react";
+import { ArrowLeft, CheckCircle2, MessageSquare, XCircle } from "lucide-react";
+import { ExamItem, ExamSubmission, UserProfile } from "../../types";
+
+interface StudentResultsViewProps {
+  user: UserProfile;
+  exams: ExamItem[];
+  submissions: ExamSubmission[];
+  selectedSubmissionId: string | null;
+  onSelectSubmission: (id: string | null) => void;
+}
+
+export function StudentResultsView({
+  user,
+  exams,
+  submissions,
+  selectedSubmissionId,
+  onSelectSubmission,
+}: StudentResultsViewProps) {
+  const mySubmissions = submissions.filter(
+    (s) => s.studentId === user.id || s.studentName === user.fullName
+  );
+
+  const selected = mySubmissions.find((s) => s.id === selectedSubmissionId);
+
+  if (selected) {
+    const exam = exams.find((e) => e.id === selected.examId);
+    const correctCount = selected.answers.filter((a) => a.isCorrect).length;
+    const wrongCount = selected.answers.length - correctCount;
+
+    return (
+      <div className="flex flex-col gap-6">
+        <button
+          type="button"
+          onClick={() => onSelectSubmission(null)}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#552C3A] hover:underline self-start"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Nəticələrimə qayıt</span>
+        </button>
+
+        <section className="bg-[#FFFFFF] rounded-2xl border border-[#E8E1DB] p-6 shadow-[0_2px_8px_-2px_rgba(85,44,58,0.04)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <p className="text-xs text-[#81777A]">
+              {selected.subject} · {selected.submittedAt}
+            </p>
+            <h1 className="text-2xl font-semibold text-[#343033] mt-1">
+              {selected.examTitle}
+            </h1>
+          </div>
+          <div className="flex items-center gap-6 shrink-0">
+            <div className="text-right">
+              <span className="text-xs text-[#81777A] block">Ümumi bal</span>
+              <span className="text-2xl font-semibold text-[#552C3A] tabular-nums">
+                {selected.totalScore} / {selected.maxScore}
+              </span>
+            </div>
+            <div className="text-right">
+              <span className="text-xs text-[#81777A] block">Faiz</span>
+              <span className="text-2xl font-semibold text-[#47765D] tabular-nums">
+                {selected.percentage}%
+              </span>
+            </div>
+            <div className="text-right">
+              <span className="text-xs text-[#81777A] block">Düzgün / Səhv</span>
+              <span className="text-base font-semibold text-[#343033] tabular-nums">
+                {correctCount} / {wrongCount}
+              </span>
+            </div>
+          </div>
+        </section>
+
+        {selected.generalFeedback && (
+          <section className="bg-[#F2E7E8]/70 rounded-2xl border border-[#B58A91]/40 p-5 flex items-start gap-3">
+            <MessageSquare className="w-5 h-5 text-[#552C3A] shrink-0 mt-0.5" />
+            <div>
+              <p className="text-xs font-semibold text-[#552C3A]">
+                Müəllim rəyi
+              </p>
+              <p className="text-sm text-[#343033] mt-1">
+                {selected.generalFeedback}
+              </p>
+            </div>
+          </section>
+        )}
+
+        <section className="flex flex-col gap-4">
+          {selected.answers.map((ans, idx) => {
+            const q = exam?.questions.find((item) => item.id === ans.questionId);
+            return (
+              <article
+                key={ans.questionId}
+                className="bg-[#FFFFFF] rounded-2xl border border-[#E8E1DB] p-6 shadow-[0_2px_8px_-2px_rgba(85,44,58,0.04)] flex flex-col gap-3"
+              >
+                <div className="flex items-center justify-between text-xs pb-2 border-b border-[#E8E1DB]">
+                  <span className="font-semibold text-[#552C3A] tabular-nums">
+                    Sual #{q?.number || idx + 1}
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 font-semibold tabular-nums ${
+                      ans.isCorrect ? "text-[#47765D]" : "text-[#B34D52]"
+                    }`}
+                  >
+                    {ans.isCorrect ? (
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                    ) : (
+                      <XCircle className="w-3.5 h-3.5" />
+                    )}
+                    <span>
+                      {ans.earnedPoints} / {ans.maxPoints} bal
+                    </span>
+                  </span>
+                </div>
+
+                <p className="text-sm font-medium text-[#343033]">
+                  {q?.text || "Sual"}
+                </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                  <div className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E8E1DB]">
+                    <span className="text-xs text-[#81777A] block mb-1">
+                      Sizin cavabınız
+                    </span>
+                    <p className="text-[#343033]">
+                      {ans.answer || "Cavab verilməyib"}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-[#EBF3EE]/60 border border-[#47765D]/25">
+                    <span className="text-xs text-[#47765D] block mb-1">
+                      Düzgün cavab
+                    </span>
+                    <p className="text-[#343033]">
+                      {q?.correctAnswer || "—"}
+                    </p>
+                  </div>
+                </div>
+
+                {q?.explanation && (
+                  <p className="text-xs text-[#81777A]">
+                    <strong className="text-[#343033]">İzah:</strong>{" "}
+                    {q.explanation}
+                  </p>
+                )}
+
+                {ans.teacherFeedback && (
+                  <p className="text-xs text-[#552C3A] bg-[#F2E7E8]/60 p-3 rounded-lg">
+                    <strong>Müəllim rəyi:</strong> {ans.teacherFeedback}
+                  </p>
+                )}
+              </article>
+            );
+          })}
+        </section>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="text-2xl sm:text-3xl font-semibold text-[#343033] tracking-tight">
+          Nəticələrim
+        </h1>
+        <p className="text-sm text-[#81777A] mt-1">
+          Tamamladığınız imtahanların balları, düzgün cavab statistikası və müəllim rəyləri.
+        </p>
+      </div>
+
+      {mySubmissions.length === 0 ? (
+        <div className="bg-[#FFFFFF] rounded-2xl border border-[#E8E1DB] p-12 text-center text-sm text-[#81777A]">
+          Hələ tamamlanmış imtahan nəticəniz yoxdur.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {mySubmissions.map((sub) => {
+            const correctCount = sub.answers.filter((a) => a.isCorrect).length;
+            const wrongCount = sub.answers.length - correctCount;
+            return (
+              <article
+                key={sub.id}
+                className="bg-[#FFFFFF] rounded-2xl border border-[#E8E1DB] p-6 shadow-[0_2px_8px_-2px_rgba(85,44,58,0.04)] flex flex-col justify-between gap-4"
+              >
+                <div>
+                  <p className="text-xs text-[#81777A]">
+                    {sub.subject} · {sub.submittedAt}
+                  </p>
+                  <h2 className="text-lg font-semibold text-[#343033] mt-1">
+                    {sub.examTitle}
+                  </h2>
+                </div>
+
+                <div className="grid grid-cols-4 gap-2 py-3 border-y border-[#E8E1DB] text-xs">
+                  <div>
+                    <span className="text-[#81777A] block">Ümumi bal</span>
+                    <span className="font-semibold text-[#552C3A] tabular-nums">
+                      {sub.totalScore}/{sub.maxScore}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[#81777A] block">Faiz</span>
+                    <span className="font-semibold text-[#343033] tabular-nums">
+                      {sub.percentage}%
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[#81777A] block">Düzgün</span>
+                    <span className="font-semibold text-[#47765D] tabular-nums">
+                      {correctCount}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[#81777A] block">Səhv</span>
+                    <span className="font-semibold text-[#B34D52] tabular-nums">
+                      {wrongCount}
+                    </span>
+                  </div>
+                </div>
+
+                {sub.generalFeedback && (
+                  <p className="text-xs text-[#504447] bg-[#FAF8F5] p-3 rounded-lg border border-[#E8E1DB]">
+                    <strong className="text-[#552C3A]">Müəllim rəyi:</strong>{" "}
+                    {sub.generalFeedback}
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => onSelectSubmission(sub.id)}
+                  className="w-full py-2.5 px-4 rounded-lg bg-[#552C3A] hover:bg-[#43222D] text-[#FFFFFF] text-sm font-medium transition-colors"
+                >
+                  Cavablara ətraflı bax
+                </button>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
