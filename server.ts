@@ -30,6 +30,115 @@ function getGeminiClient() {
   });
 }
 
+function safeParseJson<T>(rawText: string | undefined, fallback: T): T {
+  if (!rawText) return fallback;
+  const cleaned = rawText
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+  try {
+    return JSON.parse(cleaned) as T;
+  } catch {
+    const startObj = cleaned.indexOf("{");
+    const endObj = cleaned.lastIndexOf("}");
+    if (startObj !== -1 && endObj > startObj) {
+      return JSON.parse(cleaned.slice(startObj, endObj + 1)) as T;
+    }
+    throw new Error("Süni intellekt cavabı düzgün JSON formatında oxunmadı.");
+  }
+}
+
+function extractErrorDetails(error: unknown): { status: number; rawMessage: string } {
+  const raw = error instanceof Error ? error.message : String(error || "");
+  let status = 500;
+  let msg = raw;
+
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed?.error?.code) status = Number(parsed.error.code) || 500;
+    if (parsed?.error?.message) msg = String(parsed.error.message);
+  } catch {
+    if (raw.includes("503") || raw.includes("UNAVAILABLE")) status = 503;
+    else if (raw.includes("429") || raw.includes("RESOURCE_EXHAUSTED")) status = 429;
+    else if (raw.includes("403") || raw.includes("PERMISSION_DENIED")) status = 403;
+    else if (raw.includes("400") || raw.includes("API_KEY_INVALID")) status = 400;
+  }
+  return { status, rawMessage: msg };
+}
+
+function formatAzerbaijaniError(error: unknown): { status: number; message: string } {
+  const { status, rawMessage } = extractErrorDetails(error);
+  const lower = rawMessage.toLowerCase();
+
+  if (status === 503 || lower.includes("high demand") || lower.includes("unavailable")) {
+    return {
+      status: 503,
+      message:
+        "Süni intellekt xidmətində hazırda müvəqqəti yüklənmə var. Zəhmət olmasa bir neçə saniyə sonra yenidən cəhd edin.",
+    };
+  }
+  if (status === 429 || lower.includes("quota") || lower.includes("exhausted")) {
+    return {
+      status: 429,
+      message:
+        "Sorğu limiti müvəqqəti olaraq dolub. Zəhmət olmasa bir qədər gözləyib yenidən cəhd edin.",
+    };
+  }
+  if (status === 403 || status === 400 || lower.includes("api key") || lower.includes("api_key")) {
+    return {
+      status,
+      message:
+        "API açarı etibarsızdır və ya icazə xətası yarandı. Settings > Secrets bölməsindən API açarını yoxlayın.",
+    };
+  }
+  return {
+    status: status >= 400 && status < 600 ? status : 500,
+    message: rawMessage || "Server xətası baş verdi.",
+  };
+}
+
+async function generateWithResilience<T>(
+  buildParams: (model: string, useThinking: boolean) => Parameters<GoogleGenAI["models"]["generateContent"]>[0]
+): Promise<T> {
+  const ai = getGeminiClient();
+  const attempts: Array<{ model: string; useThinking: boolean; delayMs: number }> = [
+    { model: "gemini-4-hydrogen", useThinking: true, delayMs: 0 },
+    { model: "gemini-4-hydrogen", useThinking: true, delayMs: 900 },
+    { model: "gemini-4-hydrogen", useThinking: true, delayMs: 1800 },
+    { model: "gemini-3.1-flash-lite", useThinking: false, delayMs: 600 },
+  ];
+
+  let lastError: unknown;
+  for (const attempt of attempts) {
+    if (attempt.delayMs > 0) {
+      await new Promise((r) => setTimeout(r, attempt.delayMs));
+    }
+    try {
+      const response = await ai.models.generateContent(
+        buildParams(attempt.model, attempt.useThinking)
+      );
+      return safeParseJson<T>(response.text, {} as T);
+    } catch (err) {
+      lastError = err;
+      const { status, rawMessage } = extractErrorDetails(err);
+      const isTransient =
+        status === 503 ||
+        status === 429 ||
+        status >= 500 ||
+        rawMessage.toLowerCase().includes("high demand") ||
+        rawMessage.toLowerCase().includes("unavailable");
+      if (!isTransient) {
+        throw err;
+      }
+      console.warn(
+        `Gemini transient error (${attempt.model}, status ${status}): ${rawMessage}`
+      );
+    }
+  }
+  throw lastError;
+}
+
 function computeDifficultyCounts(
   total: number,
   dist: { easy: number; medium: number; hard: number }
@@ -44,7 +153,7 @@ function computeDifficultyCounts(
     count: Math.floor(item.exact),
     remainder: item.exact - Math.floor(item.exact),
   }));
-  let remaining = total - floored.reduce((acc, item) => acc + item.count, 0);
+  const remaining = total - floored.reduce((acc, item) => acc + item.count, 0);
   floored.sort((a, b) => b.remainder - a.remainder);
   for (let i = 0; i < remaining; i++) {
     floored[i % floored.length].count += 1;
@@ -58,8 +167,8 @@ function computeDifficultyCounts(
 
 app.post("/api/ai/analyze-material", async (req, res) => {
   try {
-    const { title, subject, fileType, textContent, base64Data, mimeType } = req.body;
-    const ai = getGeminiClient();
+    const { title, subject, fileType, textContent, base64Data, mimeType } =
+      req.body;
 
     const promptText = `Sən Azərbaycan dilində çalışan akademik təhsil platforması Eduvia-nın material analiz modulusan.
 Materialın adı: "${title}"
@@ -87,41 +196,41 @@ Bu materialı diqqətlə təhlil et və yalnız faktiki məzmuna əsaslanaraq a�
     }
     parts.push({ text: promptText });
 
-    const response = await ai.models.generateContent({
-      model: "gemini-4-hydrogen",
-      contents: { parts: parts as never },
-      config: {
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            extractedSummary: { type: Type.STRING },
-            topics: { type: Type.ARRAY, items: { type: Type.STRING } },
-            pageOrSectionCount: { type: Type.INTEGER },
-            estimatedQuestionCapacity: { type: Type.INTEGER },
-            extractedText: { type: Type.STRING },
+    const parsed = await generateWithResilience<Record<string, unknown>>(
+      (model, useThinking) => ({
+        model,
+        contents: { parts: parts as never },
+        config: {
+          ...(useThinking
+            ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+            : {}),
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              extractedSummary: { type: Type.STRING },
+              topics: { type: Type.ARRAY, items: { type: Type.STRING } },
+              pageOrSectionCount: { type: Type.INTEGER },
+              estimatedQuestionCapacity: { type: Type.INTEGER },
+              extractedText: { type: Type.STRING },
+            },
+            required: [
+              "extractedSummary",
+              "topics",
+              "pageOrSectionCount",
+              "estimatedQuestionCapacity",
+              "extractedText",
+            ],
           },
-          required: [
-            "extractedSummary",
-            "topics",
-            "pageOrSectionCount",
-            "estimatedQuestionCapacity",
-            "extractedText",
-          ],
         },
-      },
-    });
+      })
+    );
 
-    const parsed = JSON.parse(response.text || "{}");
     res.json(parsed);
   } catch (error) {
     console.error("Material analysis error:", error);
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Material analiz edilərkən server xətası baş verdi.";
-    res.status(500).json({ error: message });
+    const { status, message } = formatAzerbaijaniError(error);
+    res.status(status).json({ error: message });
   }
 });
 
@@ -147,7 +256,7 @@ const questionObjectSchema = {
     correctAnswer: {
       type: Type.STRING,
       description:
-        "For multiple_choice: exact matching option text or letter/text. For true_false: 'Doğru' or 'Yanlış'. For open: expected answer. For calculation: final answer with unit. For matching: summary of pairs.",
+        "For multiple_choice: exact matching option text. For true_false: 'Doğru' or 'Yanlış'. For open: expected answer. For calculation: final answer with unit. For matching: summary of pairs.",
     },
     explanation: { type: Type.STRING },
     sourceMaterialName: { type: Type.STRING },
@@ -191,11 +300,19 @@ const questionObjectSchema = {
   ],
 };
 
+interface GeneratedBatchResponse {
+  sufficientMaterial?: boolean;
+  warningMessage?: string;
+  questions?: Array<Record<string, unknown>>;
+}
+
 app.post("/api/ai/generate-questions", async (req, res) => {
   try {
     const { materials, questionCount, distribution, questionTypes } = req.body;
     if (!Array.isArray(materials) || materials.length === 0) {
-      return res.status(400).json({ error: "Ən azı bir material seçilməlidir." });
+      return res
+        .status(400)
+        .json({ error: "Ən azı bir material seçilməlidir." });
     }
     const totalRequested = Number(questionCount);
     if (!Number.isFinite(totalRequested) || totalRequested < 1) {
@@ -211,27 +328,79 @@ app.post("/api/ai/generate-questions", async (req, res) => {
         .json({ error: "Çətinlik səviyyələrinin cəmi 100% olmalıdır." });
     }
 
-    const counts = computeDifficultyCounts(totalRequested, distribution);
-    const ai = getGeminiClient();
+    const totalCounts = computeDifficultyCounts(totalRequested, distribution);
 
     const materialContext = materials
       .map(
         (m: { name: string; subject: string; content: string }, idx: number) =>
-          `--- MƏNBƏ ${idx + 1}: ${m.name} (Fənn: ${m.subject}) ---\n${m.content}`
+          `--- MƏNBƏ ${idx + 1}: ${m.name} (Fənn: ${m.subject}) ---\n${
+            m.content || m.name
+          }`
       )
       .join("\n\n");
 
     const allowedTypesDesc = (questionTypes as string[]).join(", ");
 
-    const systemInstruction = `Sən Eduvia akademik imtahan platformasının süni intellekt sual müəllifisən.
+    // Split into clean batches of up to 12 questions so large counts never truncate or time out
+    const batchSize = 12;
+    const numBatches = Math.ceil(totalRequested / batchSize);
+    const batches: Array<{
+      easy: number;
+      medium: number;
+      hard: number;
+      total: number;
+    }> = [];
+
+    let remE = totalCounts.easy;
+    let remM = totalCounts.medium;
+    let remH = totalCounts.hard;
+
+    for (let b = 0; b < numBatches; b++) {
+      const target =
+        b === numBatches - 1
+          ? remE + remM + remH
+          : Math.min(batchSize, remE + remM + remH);
+      const bTotal = remE + remM + remH;
+      let bE = b === numBatches - 1 ? remE : Math.round((remE / bTotal) * target);
+      let bM = b === numBatches - 1 ? remM : Math.round((remM / bTotal) * target);
+      let bH = target - bE - bM;
+      if (bH < 0) {
+        bM = Math.max(0, bM + bH);
+        bH = 0;
+      }
+      if (bH > remH) {
+        const diff = bH - remH;
+        bH = remH;
+        if (remE - bE >= diff) bE += diff;
+        else bM += diff;
+      }
+      remE -= bE;
+      remM -= bM;
+      remH -= bH;
+      batches.push({ easy: bE, medium: bM, hard: bH, total: bE + bM + bH });
+    }
+
+    const allQuestions: Array<Record<string, unknown>> = [];
+    let sufficientMaterial = true;
+    const warnings: string[] = [];
+
+    for (const batch of batches) {
+      const avoidPrompt =
+        allQuestions.length > 0
+          ? `\n\nArtıq yaradılmış suallar (bunları təkrarlama):\n${allQuestions
+              .map((q, idx) => `${idx + 1}. ${String(q.text || "")}`)
+              .join("\n")}`
+          : "";
+
+      const systemInstruction = `Sən Eduvia akademik imtahan platformasının süni intellekt sual müəllifisən.
 Bütün çıxış yalnız düzgün, akademik Azərbaycan dilində olmalıdır.
 
 MƏCBURİ QAYDALAR:
 1. Sualları YALNIZ təqdim olunmuş tədris materiallarına əsaslanaraq hazırla. Heç bir halda mənbədə olmayan faktlar, qanunlar və ya uydurma səhifə/paraqraf istinadları əlavə etmə!
-2. İstənilən sual sayı: ${totalRequested}. Çətinlik bölgüsü dəqiq belə olmalıdır:
-   - Asan: ${counts.easy} sual
-   - Orta: ${counts.medium} sual
-   - Çətin: ${counts.hard} sual
+2. Bu mərhələdə yaradılacaq sual sayı: ${batch.total}. Çətinlik bölgüsü dəqiq belə olmalıdır:
+   - Asan: ${batch.easy} sual
+   - Orta: ${batch.medium} sual
+   - Çətin: ${batch.hard} sual
 3. Yalnız bu sual növlərindən istifadə et: [${allowedTypesDesc}].
    - multiple_choice: 4 variantlı test ("options" 4 elementdən ibarət olmalıdır, "correctAnswer" düzgün variantın mətni olmalıdır).
    - true_false: Doğru / Yanlış ("options" = ["Doğru", "Yanlış"], "correctAnswer" = "Doğru" və ya "Yanlış").
@@ -240,49 +409,61 @@ MƏCBURİ QAYDALAR:
    - calculation: Hesablama məsələsi ("givenValues", "formula", "solutionSteps", "finalAnswer", "unit" mütləq doldurulmalıdır; fizika/riyaziyyat düsturları və ölçü vahidləri dəqiq olmalıdır).
 4. Təkrarlanan və ya məzmunca eyni suallar yaratma.
 5. Hər sual üçün qısa və aydın "explanation" (izah) və mənbədən real "sourceReference" (əgər mətn içində bölmə/səhifə qeydi varsa onu yaz, yoxdursa "Ümumi mətn" qeyd et) göstər.
-6. Əgər materialın həcmi tələb olunan ${totalRequested} keyfiyyətli, təkrarsız sualı yaratmaq üçün kifayət deyilsə, "sufficientMaterial": false qoy və "warningMessage" sahəsində Azərbaycan dilində səbəbini izah et, amma yenə də mənbəyə əsaslanan maksimum mümkün etibarlı sualları yarat.`;
+6. Əgər materialın həcmi tələb olunan ${batch.total} keyfiyyətli, təkrarsız sualı yaratmaq üçün kifayət deyilsə, "sufficientMaterial": false qoy və "warningMessage" sahəsində Azərbaycan dilində səbəbini izah et, amma yenə də mənbəyə əsaslanan mümkün etibarlı sualları yarat.`;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-4-hydrogen",
-      contents: `Tədris materialları:\n\n${materialContext}\n\nYuxarıdakı qaydalara uyğun olaraq sualları JSON formatında hazırla.`,
-      config: {
-        systemInstruction,
-        thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            sufficientMaterial: { type: Type.BOOLEAN },
-            warningMessage: { type: Type.STRING },
-            questions: {
-              type: Type.ARRAY,
-              items: questionObjectSchema,
+      const parsed = await generateWithResilience<GeneratedBatchResponse>(
+        (model, useThinking) => ({
+          model,
+          contents: `Tədris materialları:\n\n${materialContext}${avoidPrompt}\n\nYuxarıdakı qaydalara uyğun olaraq sualları JSON formatında hazırla.`,
+          config: {
+            systemInstruction,
+            ...(useThinking
+              ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+              : {}),
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                sufficientMaterial: { type: Type.BOOLEAN },
+                warningMessage: { type: Type.STRING },
+                questions: {
+                  type: Type.ARRAY,
+                  items: questionObjectSchema,
+                },
+              },
+              required: ["sufficientMaterial", "warningMessage", "questions"],
             },
           },
-          required: ["sufficientMaterial", "warningMessage", "questions"],
-        },
-      },
-    });
+        })
+      );
 
-    const parsed = JSON.parse(response.text || "{}");
+      if (parsed.sufficientMaterial === false) {
+        sufficientMaterial = false;
+        if (parsed.warningMessage) {
+          warnings.push(parsed.warningMessage);
+        }
+      }
+      if (Array.isArray(parsed.questions)) {
+        allQuestions.push(...parsed.questions);
+      }
+    }
+
     res.json({
-      ...parsed,
-      requestedCounts: counts,
+      sufficientMaterial,
+      warningMessage: warnings[0] || "",
+      questions: allQuestions,
+      requestedCounts: totalCounts,
     });
   } catch (error) {
     console.error("Question generation error:", error);
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Suallar yaradılarkən xəta baş verdi.";
-    res.status(500).json({ error: message });
+    const { status, message } = formatAzerbaijaniError(error);
+    res.status(status).json({ error: message });
   }
 });
 
 app.post("/api/ai/regenerate-question", async (req, res) => {
   try {
     const { materials, difficulty, type, existingQuestions } = req.body;
-    const ai = getGeminiClient();
 
     const materialContext = (materials || [])
       .map(
@@ -296,27 +477,27 @@ app.post("/api/ai/regenerate-question", async (req, res) => {
       .map((q: string, i: number) => `${i + 1}. ${q}`)
       .join("\n");
 
-    const response = await ai.models.generateContent({
-      model: "gemini-4-hydrogen",
-      contents: `Mənbə materiallar:\n${materialContext}\n\nAşağıdakı mövcud suallardan fərqli, yeni 1 ədəd "${difficulty}" çətinlik səviyyəli və "${type}" tipli sual hazırla:\n${avoidList}`,
-      config: {
-        systemInstruction:
-          "Sən Eduvia platforması üçün Azərbaycan dilində sual yaradan müəllif köməkçisisən. Yalnız mənbəyə əsaslan, uydurma məlumat və ya uydurma səhifə nömrəsi yazma.",
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        responseMimeType: "application/json",
-        responseSchema: questionObjectSchema,
-      },
-    });
+    const parsed = await generateWithResilience<Record<string, unknown>>(
+      (model, useThinking) => ({
+        model,
+        contents: `Mənbə materiallar:\n${materialContext}\n\nAşağıdakı mövcud suallardan fərqli, yeni 1 ədəd "${difficulty}" çətinlik səviyyəli və "${type}" tipli sual hazırla:\n${avoidList}`,
+        config: {
+          systemInstruction:
+            "Sən Eduvia platforması üçün Azərbaycan dilində sual yaradan müəllif köməkçisisən. Yalnız mənbəyə əsaslan, uydurma məlumat və ya uydurma səhifə nömrəsi yazma.",
+          ...(useThinking
+            ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+            : {}),
+          responseMimeType: "application/json",
+          responseSchema: questionObjectSchema,
+        },
+      })
+    );
 
-    const parsed = JSON.parse(response.text || "{}");
     res.json(parsed);
   } catch (error) {
     console.error("Regenerate question error:", error);
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Sual yenidən yaradılarkən xəta baş verdi.";
-    res.status(500).json({ error: message });
+    const { status, message } = formatAzerbaijaniError(error);
+    res.status(status).json({ error: message });
   }
 });
 

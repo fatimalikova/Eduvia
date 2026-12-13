@@ -37,7 +37,13 @@ export function ExamSettingsView({
     setForm((prev) => {
       const next = { ...prev, [key]: value };
       if (key === "pointsPerQuestion") {
-        next.totalPoints = questionCount * Number(value);
+        const pts = Number(value);
+        next.totalPoints = questionCount * pts;
+        next.questions = prev.questions.map((q) => ({
+          ...q,
+          points: pts,
+          ...(q.maxPoints !== undefined ? { maxPoints: pts } : {}),
+        }));
       }
       return next;
     });

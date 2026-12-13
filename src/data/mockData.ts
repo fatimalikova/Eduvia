@@ -192,7 +192,8 @@ export const SAMPLE_PHYSICS_QUESTIONS: QuestionItem[] = [
     difficulty: "Orta",
     text: "Fiziki kəmiyyətləri onların hesablanma düsturları və ya vahidləri ilə uyğunlaşdırın.",
     options: [],
-    correctAnswer: "Mexaniki iş → A = F·S·cos(α); Kinetik enerji → mv²/2; Elastiklik qüvvəsi → k·Δx",
+    correctAnswer:
+      "Mexaniki iş (A) → F · S · cos(α); Kinetik enerji (E_k) → m · v² / 2; Elastiklik qüvvəsi (F_el) → k · Δx; Cismin impulsu (p) → m · v",
     explanation:
       "Mexaniki iş A = F·S·cos(α), kinetik enerji E_k = mv²/2, Huk qanunu isə F_el = k·Δx ilə hesablanır.",
     sourceMaterialName: "Fizika_IX_Mexanika_ve_Nyuton_Qanunlari.pdf",

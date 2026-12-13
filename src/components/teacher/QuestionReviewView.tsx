@@ -19,6 +19,7 @@ import {
   QuestionType,
 } from "../../types";
 import { getDifficultyTone, getQuestionTypeLabel } from "../BrandMark";
+import { formatOptionLabel, stripOptionPrefix } from "../../utils/examGrading";
 
 interface QuestionReviewViewProps {
   questions: QuestionItem[];
@@ -428,9 +429,17 @@ export function QuestionReviewView({
                 q.options.length > 0 && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {q.options.map((opt, idx) => {
+                      const normOpt = opt.trim().toLowerCase();
+                      const normCorrect = q.correctAnswer.trim().toLowerCase();
+                      const letter = String.fromCharCode(65 + idx).toLowerCase();
                       const isCorrect =
-                        opt.trim().toLowerCase() ===
-                        q.correctAnswer.trim().toLowerCase();
+                        normCorrect.length > 0 &&
+                        (normOpt === normCorrect ||
+                          stripOptionPrefix(normOpt) ===
+                            stripOptionPrefix(normCorrect) ||
+                          (q.type === "multiple_choice" &&
+                            /^[a-d][).]?$/.test(normCorrect) &&
+                            normCorrect[0] === letter));
                       return (
                         <div
                           key={idx}
@@ -440,12 +449,7 @@ export function QuestionReviewView({
                               : "border-[#E8E1DB] bg-[#FAF8F5] text-[#504447]"
                           }`}
                         >
-                          <span>
-                            {q.type === "multiple_choice"
-                              ? `${String.fromCharCode(65 + idx)}) `
-                              : ""}
-                            {opt}
-                          </span>
+                          <span>{formatOptionLabel(opt, idx, q.type)}</span>
                           {isCorrect && (
                             <CheckCircle2 className="w-4 h-4 text-[#47765D] shrink-0" />
                           )}

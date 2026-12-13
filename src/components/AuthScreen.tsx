@@ -111,15 +111,21 @@ export function AuthScreen({
   };
 
   return (
-    <div className="min-h-screen bg-[#F4EFE8] flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-[#F4EFE8] flex flex-col lg:flex-row overflow-x-hidden">
       {/* Left Brand & Academic Artwork Column */}
-      <div className="lg:w-[48%] bg-[#552C3A] text-[#FFFFFF] p-8 lg:p-12 flex flex-col justify-between relative overflow-hidden">
-        <div className="relative z-10">
+      <div className="w-full lg:w-[46%] xl:w-[48%] bg-[#552C3A] text-[#FFFFFF] px-5 py-5 sm:px-8 sm:py-7 lg:p-10 xl:p-12 flex flex-col justify-between relative overflow-hidden shrink-0">
+        <div className="relative z-10 flex items-center justify-between gap-4">
           <BrandMark light subtitle="Akademik Qiymətləndirmə Platforması" />
         </div>
 
-        <div className="relative z-10 my-8 lg:my-10 flex flex-col gap-6 max-w-lg">
-          <div className="rounded-2xl overflow-hidden border border-[#FFFFFF]/15 bg-[#43222D] aspect-[4/3] w-full max-w-md shadow-[0_16px_40px_-8px_rgba(30,15,22,0.45)]">
+        {/* Compact mobile/tablet subtitle */}
+        <p className="relative z-10 mt-3 text-xs sm:text-sm text-[#F2E7E8]/85 leading-relaxed lg:hidden max-w-xl">
+          Müəllimlər üçün mənbəyə əsaslanan sual tərtibi, şagirdlər üçün fokuslanmış imtahan mühiti.
+        </p>
+
+        {/* Full academic artwork & value proposition on desktop split-screen */}
+        <div className="relative z-10 hidden lg:flex my-6 xl:my-10 flex-col gap-5 xl:gap-6 max-w-lg">
+          <div className="rounded-2xl overflow-hidden border border-[#FFFFFF]/15 bg-[#43222D] aspect-[4/3] max-h-[260px] xl:max-h-[320px] w-full max-w-sm xl:max-w-md shadow-[0_16px_40px_-8px_rgba(30,15,22,0.45)]">
             {!imgError ? (
               <img
                 src="/src/assets/images/auth_academic_art_1795810596888.jpg"
@@ -144,17 +150,17 @@ export function AuthScreen({
             )}
           </div>
 
-          <div className="flex flex-col gap-3">
-            <h1 className="text-2xl lg:text-3xl font-semibold tracking-tight text-balance leading-snug text-[#FFFFFF]">
+          <div className="flex flex-col gap-2.5 xl:gap-3">
+            <h1 className="text-2xl xl:text-3xl font-semibold tracking-tight text-balance leading-snug text-[#FFFFFF]">
               Elmi dəqiqliklə qurulan süni intellekt dəstəkli imtahan mühiti
             </h1>
-            <p className="text-sm lg:text-base text-[#F2E7E8]/85 leading-relaxed">
+            <p className="text-sm xl:text-base text-[#F2E7E8]/85 leading-relaxed">
               Müəllimlər dərslik və tədris materiallarından saniyələr ərzində mənbəyə əsaslanan suallar hazırlayır, şagirdlər isə diqqət yayındırmayan mühitdə biliklərini sınayırlar.
             </p>
           </div>
         </div>
 
-        <div className="relative z-10 flex flex-wrap items-center gap-4 text-xs text-[#F2E7E8]/75">
+        <div className="relative z-10 hidden lg:flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#F2E7E8]/75">
           <span>Mənbəyə əsaslanan sual tərtibi</span>
           <span aria-hidden="true">·</span>
           <span>5 sual formatı</span>
@@ -164,11 +170,11 @@ export function AuthScreen({
       </div>
 
       {/* Right Authentication Form Column */}
-      <div className="flex-1 flex items-center justify-center p-6 sm:p-10 lg:p-16">
-        <div className="w-full max-w-md bg-[#FFFFFF] rounded-2xl border border-[#E8E1DB] p-8 shadow-[0_2px_8px_-2px_rgba(85,44,58,0.04),0_4px_16px_-4px_rgba(52,48,51,0.03)]">
+      <div className="flex-1 flex items-center justify-center px-4 py-6 sm:p-8 lg:p-10 xl:p-16 min-w-0">
+        <div className="w-full max-w-md bg-[#FFFFFF] rounded-2xl border border-[#E8E1DB] p-5 sm:p-8 shadow-[0_2px_8px_-2px_rgba(85,44,58,0.04),0_4px_16px_-4px_rgba(52,48,51,0.03)]">
           {/* Mode Switcher */}
           {mode !== "forgot" ? (
-            <div className="flex items-center gap-1 p-1 bg-[#F4EFE8] rounded-xl mb-6">
+            <div className="flex items-center gap-1 p-1 bg-[#F4EFE8] rounded-xl mb-5 sm:mb-6">
               <button
                 type="button"
                 onClick={() => {
@@ -176,7 +182,7 @@ export function AuthScreen({
                   setError(null);
                   setSuccessMessage(null);
                 }}
-                className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+                className={`flex-1 py-2 px-2.5 sm:px-3 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap ${
                   mode === "login"
                     ? "bg-[#FFFFFF] text-[#552C3A] shadow-sm"
                     : "text-[#81777A] hover:text-[#343033]"
@@ -191,7 +197,7 @@ export function AuthScreen({
                   setError(null);
                   setSuccessMessage(null);
                 }}
-                className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+                className={`flex-1 py-2 px-2.5 sm:px-3 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap ${
                   mode === "register"
                     ? "bg-[#FFFFFF] text-[#552C3A] shadow-sm"
                     : "text-[#81777A] hover:text-[#343033]"
@@ -208,7 +214,7 @@ export function AuthScreen({
                 setError(null);
                 setSuccessMessage(null);
               }}
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#552C3A] hover:text-[#43222D] mb-6"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#552C3A] hover:text-[#43222D] mb-5 sm:mb-6"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Girişə qayıt</span>
@@ -216,8 +222,8 @@ export function AuthScreen({
           )}
 
           {/* Heading */}
-          <div className="mb-6">
-            <h2 className="text-2xl font-semibold text-[#343033] tracking-tight">
+          <div className="mb-5 sm:mb-6">
+            <h2 className="text-xl sm:text-2xl font-semibold text-[#343033] tracking-tight">
               {mode === "login" && "Hesabınıza daxil olun"}
               {mode === "register" && "Yeni hesab yaradın"}
               {mode === "forgot" && "Şifrəni bərpa edin"}
@@ -268,7 +274,7 @@ export function AuthScreen({
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <label
                     htmlFor="login-password"
                     className="text-sm font-medium text-[#343033]"
@@ -323,18 +329,18 @@ export function AuthScreen({
                 <p className="text-xs text-[#81777A] text-center">
                   Hazır nümunə hesabları ilə sürətli keçid:
                 </p>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     onClick={() => quickLogin("teacher")}
-                    className="py-2 px-3 rounded-lg border border-[#E8E1DB] bg-[#FAF8F5] hover:bg-[#F2E7E8] hover:border-[#B58A91] text-xs font-medium text-[#343033] transition-colors whitespace-nowrap"
+                    className="min-h-[40px] py-2 px-3 rounded-lg border border-[#E8E1DB] bg-[#FAF8F5] hover:bg-[#F2E7E8] hover:border-[#B58A91] text-xs font-medium text-[#343033] transition-colors text-center"
                   >
                     Müəllim kimi daxil ol
                   </button>
                   <button
                     type="button"
                     onClick={() => quickLogin("student")}
-                    className="py-2 px-3 rounded-lg border border-[#E8E1DB] bg-[#FAF8F5] hover:bg-[#F2E7E8] hover:border-[#B58A91] text-xs font-medium text-[#343033] transition-colors whitespace-nowrap"
+                    className="min-h-[40px] py-2 px-3 rounded-lg border border-[#E8E1DB] bg-[#FAF8F5] hover:bg-[#F2E7E8] hover:border-[#B58A91] text-xs font-medium text-[#343033] transition-colors text-center"
                   >
                     Şagird kimi daxil ol
                   </button>

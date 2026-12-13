@@ -113,6 +113,11 @@ export default function App() {
     const defaultSubj =
       currentUser?.teacherDefaults?.defaultSubject || "Fizika";
 
+    const computedTotal = workingQuestions.reduce(
+      (sum, q) => sum + (q.maxPoints || q.points || 10),
+      0
+    );
+
     const created: ExamItem = {
       id: `exam-${Date.now()}`,
       title: `Yeni ${defaultSubj} İmtahanı`,
@@ -127,9 +132,12 @@ export default function App() {
       endTime: "23:59",
       durationMinutes: defaultDur,
       timeMode: "manual",
-      pointsPerQuestion: 10,
-      totalPoints: workingQuestions.length * 10,
-      passingScore: Math.round(workingQuestions.length * 10 * 0.5),
+      pointsPerQuestion:
+        workingQuestions.length > 0
+          ? Math.round(computedTotal / workingQuestions.length)
+          : 10,
+      totalPoints: computedTotal,
+      passingScore: Math.round(computedTotal * 0.5),
       code: `EDV-${Math.floor(1000 + Math.random() * 9000)}`,
       status,
       questions: workingQuestions,
@@ -197,6 +205,7 @@ export default function App() {
         student={currentUser}
         onSubmitExam={(sub) => {
           setSubmissions((prev) => [sub, ...prev]);
+          setStudentSelectedSubId(sub.id);
         }}
         onExitAfterSubmit={() => {
           setActiveStudentExam(null);
@@ -448,6 +457,7 @@ export default function App() {
           onNavigate={(v) => setStudentView(v)}
           onJoinExam={() => setStudentView("join-exam")}
           onStartExam={(exam) => {
+            setStudentSelectedSubId(null);
             setActiveStudentExam(exam);
             setStudentView("take-exam");
           }}
@@ -462,6 +472,7 @@ export default function App() {
         <ExamJoinView
           exams={exams}
           onStartExam={(exam) => {
+            setStudentSelectedSubId(null);
             setActiveStudentExam(exam);
             setStudentView("take-exam");
           }}

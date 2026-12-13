@@ -4,12 +4,14 @@ import {
   ArrowLeft,
   Award,
   CheckCircle2,
+  Clock,
   ShieldAlert,
   TrendingDown,
   TrendingUp,
   XCircle,
 } from "lucide-react";
 import { ExamItem, ExamSubmission } from "../../types";
+import { formatCorrectAnswerDisplay } from "../../utils/examGrading";
 
 interface ResultsAnalyticsViewProps {
   exams: ExamItem[];
@@ -53,11 +55,15 @@ export function ResultsAnalyticsView({
           feedbackEdits[ans.questionId] !== undefined
             ? feedbackEdits[ans.questionId]
             : ans.teacherFeedback;
+        const isManualOrEdited =
+          ans.needsManualGrading || gradeEdits[ans.questionId] !== undefined;
         return {
           ...ans,
           earnedPoints: nextPoints,
           teacherFeedback: nextFeedback,
-          isCorrect: nextPoints > 0,
+          isCorrect: isManualOrEdited
+            ? nextPoints >= Math.ceil(ans.maxPoints * 0.5)
+            : ans.isCorrect,
           needsManualGrading: false,
         };
       });
@@ -195,11 +201,20 @@ export function ResultsAnalyticsView({
                     Sual #{q?.number || idx + 1} · {q?.difficulty || "Orta"}
                   </span>
                   <span
-                    className={`text-xs font-semibold tabular-nums ${
-                      ans.isCorrect ? "text-[#47765D]" : "text-[#B34D52]"
+                    className={`inline-flex items-center gap-1 text-xs font-semibold tabular-nums ${
+                      ans.needsManualGrading
+                        ? "text-[#B47B35]"
+                        : ans.isCorrect
+                        ? "text-[#47765D]"
+                        : "text-[#B34D52]"
                     }`}
                   >
-                    {currentPts} / {ans.maxPoints} bal
+                    {ans.needsManualGrading && <Clock className="w-3.5 h-3.5" />}
+                    <span>
+                      {ans.needsManualGrading
+                        ? `Yoxlanılır (maks. ${ans.maxPoints} bal)`
+                        : `${currentPts} / ${ans.maxPoints} bal`}
+                    </span>
                   </span>
                 </div>
 
@@ -212,16 +227,22 @@ export function ResultsAnalyticsView({
                     <span className="text-xs text-[#81777A] block mb-1">
                       Şagirdin cavabı
                     </span>
-                    <p className="text-[#343033]">
+                    <p className="text-[#343033] whitespace-pre-line">
                       {ans.answer || "Cavab verilməyib"}
                     </p>
+                    {ans.calculationWork && (
+                      <p className="text-xs text-[#504447] mt-2 pt-2 border-t border-[#E8E1DB]/80 whitespace-pre-line">
+                        <strong className="text-[#343033]">Həll gedişatı:</strong>{" "}
+                        {ans.calculationWork}
+                      </p>
+                    )}
                   </div>
                   <div className="p-3.5 rounded-xl bg-[#EBF3EE]/60 border border-[#47765D]/25">
                     <span className="text-xs text-[#47765D] block mb-1">
                       Düzgün cavab
                     </span>
-                    <p className="text-[#343033]">
-                      {q?.correctAnswer || "—"}
+                    <p className="text-[#343033] whitespace-pre-line">
+                      {formatCorrectAnswerDisplay(q)}
                     </p>
                   </div>
                 </div>
@@ -358,9 +379,11 @@ export function ResultsAnalyticsView({
     },
   ];
 
-  // Chart 2: Correct vs Incorrect answers
-  const allAnswers = filteredSubs.flatMap((s) => s.answers);
-  const correctAnswersCount = allAnswers.filter((a) => a.isCorrect).length;
+  // Chart 2: Correct vs Incorrect answers (excluding ungraded manual answers)
+  const allAnswers = filteredSubs
+    .flatMap((s) => s.answers)
+    .filter((a) => !a.needsManualGrading);
+  const correctAnswersCount = allAnswers.filter((a) => a.isCorrect === true).length;
   const incorrectAnswersCount = allAnswers.length - correctAnswersCount;
   const correctRatio =
     allAnswers.length > 0

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -19,6 +19,11 @@ import {
   UserProfile,
 } from "../../types";
 import { BrandMark, getQuestionTypeLabel } from "../BrandMark";
+import {
+  evaluateQuestionAnswer,
+  formatOptionLabel,
+  shuffleArrayDeterministic,
+} from "../../utils/examGrading";
 
 interface StudentExamRoomProps {
   exam: ExamItem;
@@ -62,6 +67,21 @@ export function StudentExamRoom({
 
   const hasSubmittedRef = useRef(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const secondsLeftRef = useRef(secondsLeft);
+  secondsLeftRef.current = secondsLeft;
+
+  const shuffledMatchingChoices = useMemo(() => {
+    const map: Record<string, string[]> = {};
+    for (const q of questions) {
+      if (q.type === "matching" && q.matchingPairs) {
+        map[q.id] = shuffleArrayDeterministic(
+          q.matchingPairs.map((p) => p.right),
+          `${exam.id}-${q.id}`
+        );
+      }
+    }
+    return map;
+  }, [exam.id, questions]);
 
   const logSecurityEvent = useCallback(
     (type: SecurityEvent["type"], message: string) => {
@@ -92,6 +112,12 @@ export function StudentExamRoom({
       const pairs = matchingAnswers[qId] || {};
       return Object.values(pairs).some((v) => v && v.trim().length > 0);
     }
+    if (q.type === "calculation") {
+      return Boolean(
+        (textAnswers[qId] && textAnswers[qId].trim().length > 0) ||
+          (calcWork[qId] && calcWork[qId].trim().length > 0)
+      );
+    }
     return Boolean(textAnswers[qId] && textAnswers[qId].trim().length > 0);
   };
 
@@ -100,77 +126,15 @@ export function StudentExamRoom({
       if (hasSubmittedRef.current) return;
       hasSubmittedRef.current = true;
 
-      const evaluatedAnswers: StudentQuestionAnswer[] = questions.map((q) => {
-        const qMax = q.maxPoints || q.points || exam.pointsPerQuestion || 10;
-
-        if (q.type === "multiple_choice" || q.type === "true_false") {
-          const ans = textAnswers[q.id] || "";
-          const isCorrect =
-            ans.trim().toLowerCase() === q.correctAnswer.trim().toLowerCase();
-          return {
-            questionId: q.id,
-            answer: ans,
-            isCorrect,
-            earnedPoints: isCorrect ? qMax : 0,
-            maxPoints: qMax,
-          };
-        }
-
-        if (q.type === "matching") {
-          const userMap = matchingAnswers[q.id] || {};
-          const pairs = q.matchingPairs || [];
-          let matchedCount = 0;
-          const formatted = pairs
-            .map((p) => {
-              const chosen = userMap[p.left] || "—";
-              if (chosen.trim() === p.right.trim()) {
-                matchedCount += 1;
-              }
-              return `${p.left} → ${chosen}`;
-            })
-            .join("; ");
-          const ratio = pairs.length > 0 ? matchedCount / pairs.length : 0;
-          const earned = Math.round(qMax * ratio);
-          return {
-            questionId: q.id,
-            answer: formatted,
-            matchingAnswers: userMap,
-            isCorrect: pairs.length > 0 && matchedCount === pairs.length,
-            earnedPoints: earned,
-            maxPoints: qMax,
-          };
-        }
-
-        if (q.type === "calculation") {
-          const val = (textAnswers[q.id] || "").trim();
-          const unit = (calcUnits[q.id] || "").trim();
-          const combined = unit ? `${val} ${unit}` : val;
-          const expectedVal = (q.finalAnswer || q.correctAnswer || "").trim();
-          const isCorrect =
-            val.length > 0 &&
-            (val.toLowerCase() === expectedVal.toLowerCase() ||
-              combined.toLowerCase() === q.correctAnswer.trim().toLowerCase());
-          return {
-            questionId: q.id,
-            answer: combined,
-            calculationWork: calcWork[q.id] || "",
-            isCorrect,
-            earnedPoints: isCorrect ? qMax : 0,
-            maxPoints: qMax,
-          };
-        }
-
-        // Open question
-        const openText = (textAnswers[q.id] || "").trim();
-        return {
-          questionId: q.id,
-          answer: openText,
-          isCorrect: openText.length > 15,
-          earnedPoints: openText.length > 15 ? Math.round(qMax * 0.8) : 0,
-          maxPoints: qMax,
-          needsManualGrading: true,
-        };
-      });
+      const evaluatedAnswers: StudentQuestionAnswer[] = questions.map((q) =>
+        evaluateQuestionAnswer(q, {
+          textAnswer: textAnswers[q.id],
+          matchingMap: matchingAnswers[q.id],
+          calcUnit: calcUnits[q.id],
+          calcWork: calcWork[q.id],
+          fallbackPoints: exam.pointsPerQuestion || 10,
+        })
+      );
 
       const totalScore = evaluatedAnswers.reduce(
         (sum, a) => sum + a.earnedPoints,
@@ -184,7 +148,10 @@ export function StudentExamRoom({
         maxScore > 0 ? Math.round((totalScore / maxScore) * 100) : 0;
       const usedMinutes = Math.max(
         1,
-        Math.round((exam.durationMinutes * 60 - secondsLeft) / 60)
+        Math.round((exam.durationMinutes * 60 - secondsLeftRef.current) / 60)
+      );
+      const hasPendingManual = evaluatedAnswers.some(
+        (a) => a.needsManualGrading
       );
 
       const submission: ExamSubmission = {
@@ -206,7 +173,11 @@ export function StudentExamRoom({
         totalScore,
         maxScore,
         percentage,
-        status: autoSubmitted ? "Avtomatik təhvil" : "Təhvil verilib",
+        status: hasPendingManual
+          ? "Yoxlanılır"
+          : autoSubmitted
+          ? "Avtomatik təhvil"
+          : "Təhvil verilib",
         answers: evaluatedAnswers,
         securityEvents,
       };
@@ -225,28 +196,29 @@ export function StudentExamRoom({
       matchingAnswers,
       onSubmitExam,
       questions,
-      secondsLeft,
       securityEvents,
       student,
       textAnswers,
     ]
   );
 
+  const latestSubmitRef = useRef(buildAndSubmit);
+  latestSubmitRef.current = buildAndSubmit;
+
   // Countdown Timer
   useEffect(() => {
     if (submittedState) return;
     const interval = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(interval);
-          buildAndSubmit(true);
-          return 0;
-        }
-        return prev - 1;
-      });
+      setSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => window.clearInterval(interval);
-  }, [buildAndSubmit, submittedState]);
+  }, [submittedState]);
+
+  useEffect(() => {
+    if (secondsLeft === 0 && !submittedState) {
+      latestSubmitRef.current(true);
+    }
+  }, [secondsLeft, submittedState]);
 
   // Browser-level tab switch / blur / fullscreen exit detection
   useEffect(() => {
@@ -311,6 +283,9 @@ export function StudentExamRoom({
 
   // Success screen after submission
   if (submittedState) {
+    const hasPendingManual = submittedState.submission.answers.some(
+      (a) => a.needsManualGrading
+    );
     return (
       <div className="min-h-screen bg-[#F4EFE8] flex items-center justify-center p-6">
         <div className="bg-[#FFFFFF] rounded-2xl border border-[#E8E1DB] max-w-lg w-full p-8 shadow-[0_8px_24px_-4px_rgba(85,44,58,0.08)] text-center flex flex-col items-center gap-5">
@@ -349,6 +324,12 @@ export function StudentExamRoom({
               </span>
             </div>
           </div>
+
+          {hasPendingManual && (
+            <p className="text-xs text-[#B47B35] bg-[#F9F3EA] border border-[#B47B35]/30 rounded-xl px-4 py-2.5 w-full">
+              Açıq tipli suallar müəllim tərəfindən yoxlanıldıqdan sonra yekun balınız yenilənəcək.
+            </p>
+          )}
 
           <button
             type="button"
@@ -552,7 +533,11 @@ export function StudentExamRoom({
               {(currentQuestion.type === "multiple_choice" ||
                 currentQuestion.type === "true_false") && (
                 <div className="flex flex-col gap-3">
-                  {currentQuestion.options.map((opt, idx) => {
+                  {(currentQuestion.type === "true_false" &&
+                  currentQuestion.options.length === 0
+                    ? ["Doğru", "Yanlış"]
+                    : currentQuestion.options
+                  ).map((opt, idx) => {
                     const selected = textAnswers[currentQuestion.id] === opt;
                     return (
                       <button
@@ -582,10 +567,7 @@ export function StudentExamRoom({
                           )}
                         </span>
                         <span className="text-sm sm:text-base">
-                          {currentQuestion.type === "multiple_choice"
-                            ? `${String.fromCharCode(65 + idx)}) `
-                            : ""}
-                          {opt}
+                          {formatOptionLabel(opt, idx, currentQuestion.type)}
                         </span>
                       </button>
                     );
@@ -623,6 +605,7 @@ export function StudentExamRoom({
                     </p>
                     {currentQuestion.matchingPairs.map((pair, idx) => {
                       const rightChoices =
+                        shuffledMatchingChoices[currentQuestion.id] ||
                         currentQuestion.matchingPairs?.map((p) => p.right) ||
                         [];
                       const currentChoice =
