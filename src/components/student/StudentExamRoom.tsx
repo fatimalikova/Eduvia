@@ -327,7 +327,7 @@ export function StudentExamRoom({
 
           {hasPendingManual && (
             <p className="text-xs text-[#B47B35] bg-[#F9F3EA] border border-[#B47B35]/30 rounded-xl px-4 py-2.5 w-full">
-              Açıq tipli suallar müəllim tərəfindən yoxlanıldıqdan sonra yekun balınız yenilənəcək.
+              Açıq sual balınız hazırda <strong>Gözləmədə</strong> statusundadır. Müəllim yoxlayıb bal verdikdən sonra ümumi balınızın üzərinə əlavə ediləcək.
             </p>
           )}
 

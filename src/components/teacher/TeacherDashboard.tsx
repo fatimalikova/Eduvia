@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Calendar,
   CheckCircle2,
+  ClipboardCheck,
   Clock,
   FileText,
   Sparkles,
@@ -32,6 +33,10 @@ export function TeacherDashboard({
   const activeTests = exams.filter((e) => e.status === "active").length;
   const uniqueStudents = new Set(submissions.map((s) => s.studentName)).size;
   const completedExamsCount = submissions.length;
+  const pendingOpenCount = submissions.reduce(
+    (sum, s) => sum + s.answers.filter((a) => a.needsManualGrading).length,
+    0
+  );
 
   const upcomingExams = exams.filter(
     (e) => e.status === "scheduled" || e.status === "active"
@@ -85,6 +90,31 @@ export function TeacherDashboard({
           </button>
         </div>
       </section>
+
+      {pendingOpenCount > 0 && (
+        <section className="rounded-2xl bg-[#F9F3EA] border border-[#B47B35]/35 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#FFFFFF] border border-[#B47B35]/25 text-[#B47B35] flex items-center justify-center shrink-0">
+              <ClipboardCheck className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-[#343033]">
+                Yoxlama gözləyən {pendingOpenCount} açıq sual cavabı var
+              </p>
+              <p className="text-xs text-[#81777A] mt-0.5">
+                Şagirdlərin açıq suallarını qiymətləndirin — verilən bal dərhal ümumi nəticəyə əlavə olunacaq.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate("open-grading")}
+            className="px-4 py-2.5 rounded-lg bg-[#552C3A] hover:bg-[#43222D] text-[#FFFFFF] text-xs font-medium whitespace-nowrap self-start sm:self-auto"
+          >
+            Açıq sualları yoxla
+          </button>
+        </section>
+      )}
 
       {/* 4 Overview Metric Cards */}
       <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
@@ -274,31 +304,42 @@ export function TeacherDashboard({
             </div>
 
             <div className="flex flex-col divide-y divide-[#E8E1DB]/70">
-              {submissions.slice(0, 4).map((sub) => (
-                <button
-                  key={sub.id}
-                  type="button"
-                  onClick={() => onSelectSubmission(sub.id)}
-                  className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-left hover:bg-[#FAF8F5] -mx-2 px-2 rounded-lg transition-colors"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-[#343033] truncate">
-                      {sub.studentName}
-                    </p>
-                    <p className="text-xs text-[#81777A] truncate">
-                      {sub.examTitle}
-                    </p>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <p className="text-sm font-semibold text-[#552C3A] tabular-nums">
-                      {sub.totalScore}/{sub.maxScore}
-                    </p>
-                    <p className="text-xs text-[#81777A] tabular-nums">
-                      {sub.percentage}%
-                    </p>
-                  </div>
-                </button>
-              ))}
+              {submissions.slice(0, 4).map((sub) => {
+                const hasPending = sub.answers.some(
+                  (a) => a.needsManualGrading
+                );
+                return (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    onClick={() => onSelectSubmission(sub.id)}
+                    className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-left hover:bg-[#FAF8F5] -mx-2 px-2 rounded-lg transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-[#343033] truncate">
+                        {sub.studentName}
+                      </p>
+                      <p className="text-xs text-[#81777A] truncate">
+                        {sub.examTitle}
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="text-sm font-semibold text-[#552C3A] tabular-nums">
+                        {sub.totalScore}/{sub.maxScore}
+                      </p>
+                      <p
+                        className={`text-xs tabular-nums ${
+                          hasPending
+                            ? "text-[#B47B35] font-medium"
+                            : "text-[#81777A]"
+                        }`}
+                      >
+                        {hasPending ? "Gözləmədə" : `${sub.percentage}%`}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </section>
         </div>

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -35,6 +35,12 @@ export function ResultsAnalyticsView({
   );
   const [generalFeedbackInput, setGeneralFeedbackInput] = useState("");
   const [savedToast, setSavedToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    setGradeEdits({});
+    setFeedbackEdits({});
+    setGeneralFeedbackInput("");
+  }, [selectedSubmissionId]);
 
   const selectedSubmission = submissions.find(
     (s) => s.id === selectedSubmissionId
@@ -212,7 +218,7 @@ export function ResultsAnalyticsView({
                     {ans.needsManualGrading && <Clock className="w-3.5 h-3.5" />}
                     <span>
                       {ans.needsManualGrading
-                        ? `Yoxlanılır (maks. ${ans.maxPoints} bal)`
+                        ? `Gözləmədə (maks. ${ans.maxPoints} bal)`
                         : `${currentPts} / ${ans.maxPoints} bal`}
                     </span>
                   </span>
@@ -645,51 +651,58 @@ export function ResultsAnalyticsView({
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E8E1DB]/70 text-sm">
-              {filteredSubs.map((sub) => (
-                <tr
-                  key={sub.id}
-                  className="hover:bg-[#FAF8F5] transition-colors"
-                >
-                  <td className="py-3.5 pr-4 font-medium text-[#343033] whitespace-nowrap">
-                    {sub.studentName}
-                  </td>
-                  <td className="py-3.5 px-3 text-[#504447]">
-                    {sub.examTitle}
-                  </td>
-                  <td className="py-3.5 px-3 text-right font-semibold text-[#552C3A] tabular-nums whitespace-nowrap">
-                    {sub.totalScore} / {sub.maxScore}
-                  </td>
-                  <td className="py-3.5 px-3 text-right tabular-nums whitespace-nowrap">
-                    {sub.percentage}%
-                  </td>
-                  <td className="py-3.5 px-3 text-[#81777A] tabular-nums whitespace-nowrap">
-                    {sub.durationUsedMinutes} dəq
-                  </td>
-                  <td className="py-3.5 px-3 whitespace-nowrap">
-                    <span
-                      className={`text-xs font-medium ${
-                        sub.securityEvents.length > 0
-                          ? "text-[#B47B35]"
-                          : "text-[#47765D]"
-                      }`}
-                    >
-                      {sub.status}
-                      {sub.securityEvents.length > 0
-                        ? ` (${sub.securityEvents.length} xəbərdarlıq)`
-                        : ""}
-                    </span>
-                  </td>
-                  <td className="py-3.5 pl-3 text-right whitespace-nowrap">
-                    <button
-                      type="button"
-                      onClick={() => onSelectSubmission(sub.id)}
-                      className="text-xs font-medium text-[#552C3A] hover:underline"
-                    >
-                      Ətraflı bax
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {filteredSubs.map((sub) => {
+                const pendingCount = sub.answers.filter(
+                  (a) => a.needsManualGrading
+                ).length;
+                return (
+                  <tr
+                    key={sub.id}
+                    className="hover:bg-[#FAF8F5] transition-colors"
+                  >
+                    <td className="py-3.5 pr-4 font-medium text-[#343033] whitespace-nowrap">
+                      {sub.studentName}
+                    </td>
+                    <td className="py-3.5 px-3 text-[#504447]">
+                      {sub.examTitle}
+                    </td>
+                    <td className="py-3.5 px-3 text-right font-semibold text-[#552C3A] tabular-nums whitespace-nowrap">
+                      {sub.totalScore} / {sub.maxScore}
+                    </td>
+                    <td className="py-3.5 px-3 text-right tabular-nums whitespace-nowrap">
+                      {sub.percentage}%
+                    </td>
+                    <td className="py-3.5 px-3 text-[#81777A] tabular-nums whitespace-nowrap">
+                      {sub.durationUsedMinutes} dəq
+                    </td>
+                    <td className="py-3.5 px-3 whitespace-nowrap">
+                      <span
+                        className={`text-xs font-medium ${
+                          pendingCount > 0 || sub.securityEvents.length > 0
+                            ? "text-[#B47B35]"
+                            : "text-[#47765D]"
+                        }`}
+                      >
+                        {pendingCount > 0
+                          ? `Gözləmədə (${pendingCount} açıq sual)`
+                          : sub.status}
+                        {sub.securityEvents.length > 0
+                          ? ` · ${sub.securityEvents.length} xəbərdarlıq`
+                          : ""}
+                      </span>
+                    </td>
+                    <td className="py-3.5 pl-3 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => onSelectSubmission(sub.id)}
+                        className="text-xs font-medium text-[#552C3A] hover:underline"
+                      >
+                        {pendingCount > 0 ? "Yoxla" : "Ətraflı bax"}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

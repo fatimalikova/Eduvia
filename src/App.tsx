@@ -23,6 +23,7 @@ import { AiGeneratorView } from "./components/teacher/AiGeneratorView";
 import { QuestionReviewView } from "./components/teacher/QuestionReviewView";
 import { TeacherExamsView } from "./components/teacher/TeacherExamsView";
 import { ExamSettingsView } from "./components/teacher/ExamSettingsView";
+import { OpenQuestionGradingView } from "./components/teacher/OpenQuestionGradingView";
 import { ResultsAnalyticsView } from "./components/teacher/ResultsAnalyticsView";
 import { StudentDashboard } from "./components/student/StudentDashboard";
 import { ExamJoinView } from "./components/student/ExamJoinView";
@@ -224,10 +225,17 @@ export default function App() {
       "question-review": "Sualları yoxla və redaktə et",
       exams: "Testlərim",
       "exam-settings": "İmtahan parametrləri",
+      "open-grading": "Açıq sualların yoxlanması",
       results: "Nəticələr",
       "student-result-detail": "Fərdi şagird nəticəsi",
       profile: "Profil və parametrlər",
     };
+
+    const pendingOpenCount = submissions.reduce(
+      (sum, sub) =>
+        sum + sub.answers.filter((a) => a.needsManualGrading).length,
+      0
+    );
 
     const currentSettingsExam =
       (activeExamId && exams.find((e) => e.id === activeExamId)) ||
@@ -251,6 +259,7 @@ export default function App() {
         }}
         quickActionLabel="Yeni test yarat"
         pageTitle={teacherPageTitle[teacherView]}
+        pendingOpenCount={pendingOpenCount}
       >
         {teacherView === "overview" && (
           <TeacherDashboard
@@ -393,6 +402,22 @@ export default function App() {
             onBackToQuestions={() => {
               setWorkingQuestions(currentSettingsExam.questions);
               setTeacherView("question-review");
+            }}
+          />
+        )}
+
+        {teacherView === "open-grading" && (
+          <OpenQuestionGradingView
+            exams={exams}
+            submissions={submissions}
+            onUpdateSubmission={(updated) =>
+              setSubmissions((prev) =>
+                prev.map((s) => (s.id === updated.id ? updated : s))
+              )
+            }
+            onViewFullSubmission={(subId) => {
+              setTeacherSelectedSubId(subId);
+              setTeacherView("results");
             }}
           />
         )}

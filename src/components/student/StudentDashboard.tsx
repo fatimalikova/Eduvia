@@ -148,6 +148,11 @@ export function StudentDashboard({
             <p className="text-3xl font-semibold text-[#47765D] tabular-nums">
               {mySubmissions[0] ? `${mySubmissions[0].percentage}%` : "—"}
             </p>
+            {mySubmissions[0]?.answers.some((a) => a.needsManualGrading) && (
+              <p className="text-xs text-[#B47B35] mt-1 font-medium">
+                Açıq sual balı gözləmədədir
+              </p>
+            )}
           </div>
         </section>
       )}
@@ -228,7 +233,13 @@ export function StudentDashboard({
                       onClick={() => onViewSubmission(alreadySubmitted.id)}
                       className="w-full py-2.5 px-4 rounded-lg border border-[#E8E1DB] bg-[#FAF8F5] hover:bg-[#F2E7E8] text-sm font-medium text-[#552C3A] transition-colors"
                     >
-                      Nəticəyə bax ({alreadySubmitted.percentage}%)
+                      Nəticəyə bax ({alreadySubmitted.percentage}%
+                      {alreadySubmitted.answers.some(
+                        (a) => a.needsManualGrading
+                      )
+                        ? " · Gözləmədə"
+                        : ""}
+                      )
                     </button>
                   ) : (
                     <button

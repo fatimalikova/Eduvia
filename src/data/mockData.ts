@@ -412,11 +412,11 @@ export const INITIAL_SUBMISSIONS: ExamSubmission[] = [
     studentGrade: "9A",
     submittedAt: "27 Noyabr 2026, 09:41",
     durationUsedMinutes: 41,
-    totalScore: 62,
+    totalScore: 45,
     maxScore: 70,
-    percentage: 89,
-    status: "Təhvil verilib",
-    generalFeedback: "Sabit və inamlı performans.",
+    percentage: 64,
+    status: "Yoxlanılır",
+    generalFeedback: "",
     securityEvents: [],
     answers: [
       {
@@ -450,8 +450,8 @@ export const INITIAL_SUBMISSIONS: ExamSubmission[] = [
       {
         questionId: "q-5",
         answer: "Ətalət qanunu cismin sürətini saxlamasıdır.",
-        isCorrect: true,
-        earnedPoints: 17,
+        isCorrect: undefined,
+        earnedPoints: 0,
         maxPoints: 20,
         needsManualGrading: true,
       },
@@ -467,10 +467,10 @@ export const INITIAL_SUBMISSIONS: ExamSubmission[] = [
     studentGrade: "9B",
     submittedAt: "27 Noyabr 2026, 09:44",
     durationUsedMinutes: 44,
-    totalScore: 53,
+    totalScore: 40,
     maxScore: 70,
-    percentage: 76,
-    status: "Təhvil verilib",
+    percentage: 57,
+    status: "Yoxlanılır",
     securityEvents: [
       {
         id: "sec-1",
@@ -511,8 +511,8 @@ export const INITIAL_SUBMISSIONS: ExamSubmission[] = [
       {
         questionId: "q-5",
         answer: "Cismə qüvvə təsir etmədikdə hərəkətini saxlayır.",
-        isCorrect: true,
-        earnedPoints: 13,
+        isCorrect: undefined,
+        earnedPoints: 0,
         maxPoints: 20,
         needsManualGrading: true,
       },

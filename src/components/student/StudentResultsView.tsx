@@ -75,7 +75,7 @@ export function StudentResultsView({
             </div>
             <div className="text-right">
               <span className="text-xs text-[#81777A] block">
-                Düzgün / Səhv{pendingCount > 0 ? " / Yoxlanılır" : ""}
+                Düzgün / Səhv{pendingCount > 0 ? " / Gözləmədə" : ""}
               </span>
               <span className="text-base font-semibold text-[#343033] tabular-nums">
                 {correctCount} / {wrongCount}
@@ -89,7 +89,7 @@ export function StudentResultsView({
           <section className="bg-[#F9F3EA] rounded-2xl border border-[#B47B35]/35 p-4 flex items-center gap-3 text-sm text-[#B47B35]">
             <Clock className="w-4 h-4 shrink-0" />
             <span>
-              Bu imtahanda müəllim tərəfindən yoxlanılmalı {pendingCount} açıq sual var. Müəllim bal verdikdən sonra ümumi nəticəniz yenilənəcək.
+              Bu imtahanda açıq sual balı <strong>Gözləmədə</strong> olan {pendingCount} sual var. Müəllim bal verdikdən sonra verilən bal ümumi nəticənizin üzərinə əlavə olunacaq.
             </span>
           </section>
         )}
@@ -149,7 +149,7 @@ export function StudentResultsView({
                     )}
                     <span>
                       {isPending
-                        ? `Yoxlanılır (maks. ${ans.maxPoints} bal)`
+                        ? `Gözləmədə (maks. ${ans.maxPoints} bal)`
                         : `${ans.earnedPoints} / ${ans.maxPoints} bal · ${
                             ans.isCorrect
                               ? "Düzgün"
@@ -274,7 +274,7 @@ export function StudentResultsView({
                   </div>
                   <div>
                     <span className="text-[#81777A] block">
-                      {pendingCount > 0 ? "Səhv / Gözləyən" : "Səhv"}
+                      {pendingCount > 0 ? "Səhv / Gözləmədə" : "Səhv"}
                     </span>
                     <span className="font-semibold text-[#B34D52] tabular-nums">
                       {wrongCount}

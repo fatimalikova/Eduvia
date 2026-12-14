@@ -148,6 +148,7 @@ export type TeacherView =
   | "question-review"
   | "exams"
   | "exam-settings"
+  | "open-grading"
   | "results"
   | "student-result-detail"
   | "profile";

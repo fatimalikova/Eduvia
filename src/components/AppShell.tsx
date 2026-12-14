@@ -27,6 +27,7 @@ interface AppShellProps {
   onQuickAction: () => void;
   quickActionLabel: string;
   pageTitle: string;
+  pendingOpenCount?: number;
   children: React.ReactNode;
 }
 
@@ -40,6 +41,7 @@ export function AppShell({
   onQuickAction,
   quickActionLabel,
   pageTitle,
+  pendingOpenCount = 0,
   children,
 }: AppShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -49,6 +51,7 @@ export function AppShell({
     label: string;
     icon: React.ReactNode;
     matchViews?: TeacherView[];
+    count?: number;
   }> = [
     {
       id: "overview",
@@ -71,6 +74,12 @@ export function AppShell({
       label: "Testlərim",
       icon: <FileText className="w-4 h-4 shrink-0" />,
       matchViews: ["exams", "exam-settings"],
+    },
+    {
+      id: "open-grading",
+      label: "Açıq sualların yoxlanması",
+      icon: <ClipboardCheck className="w-4 h-4 shrink-0" />,
+      count: pendingOpenCount,
     },
     {
       id: "results",
@@ -147,14 +156,27 @@ export function AppShell({
                     onNavigateTeacher?.(item.id);
                     setMobileMenuOpen(false);
                   }}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors text-left ${
+                  className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors text-left ${
                     isActive
                       ? "bg-[#FFFFFF] text-[#552C3A]"
                       : "text-[#F2E7E8]/85 hover:bg-[#FFFFFF]/10 hover:text-[#FFFFFF]"
                   }`}
                 >
-                  {item.icon}
-                  <span className="truncate">{item.label}</span>
+                  <span className="flex items-center gap-3 min-w-0">
+                    {item.icon}
+                    <span className="truncate">{item.label}</span>
+                  </span>
+                  {item.count !== undefined && item.count > 0 && (
+                    <span
+                      className={`text-xs font-semibold tabular-nums px-1.5 py-0.5 rounded-md shrink-0 ${
+                        isActive
+                          ? "bg-[#552C3A] text-[#FFFFFF]"
+                          : "bg-[#B47B35] text-[#FFFFFF]"
+                      }`}
+                    >
+                      {item.count}
+                    </span>
+                  )}
                 </button>
               );
             })}
