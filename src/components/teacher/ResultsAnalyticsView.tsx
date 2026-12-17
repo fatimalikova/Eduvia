@@ -89,7 +89,11 @@ export function ResultsAnalyticsView({
         answers: updatedAnswers,
         totalScore,
         percentage,
-        status: "Təhvil verilib",
+        status:
+          selectedSubmission.status === "Xaric edilib" &&
+          Object.keys(gradeEdits).length === 0
+            ? "Xaric edilib"
+            : "Təhvil verilib",
         generalFeedback:
           generalFeedbackInput.trim() || selectedSubmission.generalFeedback,
       });
@@ -147,6 +151,24 @@ export function ResultsAnalyticsView({
             </div>
           </div>
         </section>
+
+        {/* Terminated for Cheating Alert */}
+        {selectedSubmission.status === "Xaric edilib" && (
+          <section className="bg-[#F8EDEE] rounded-2xl border border-[#B34D52]/35 p-5 flex items-start gap-3 text-sm text-[#B34D52]">
+            <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5" />
+            <div className="flex flex-col gap-1">
+              <p className="font-semibold">
+                Şagird qayda pozuntusu səbəbindən imtahandan xaric edilib və nəticə ləğv olunub (0 bal)
+              </p>
+              {selectedSubmission.terminationReason && (
+                <p className="text-xs text-[#504447]">
+                  <strong>Aşkarlanan pozuntu:</strong>{" "}
+                  {selectedSubmission.terminationReason}
+                </p>
+              )}
+            </div>
+          </section>
+        )}
 
         {/* Security Event History */}
         <section className="bg-[#FFFFFF] rounded-2xl border border-[#E8E1DB] p-6 shadow-[0_2px_8px_-2px_rgba(85,44,58,0.04)]">
@@ -678,16 +700,20 @@ export function ResultsAnalyticsView({
                     <td className="py-3.5 px-3 whitespace-nowrap">
                       <span
                         className={`text-xs font-medium ${
-                          pendingCount > 0 || sub.securityEvents.length > 0
+                          sub.status === "Xaric edilib"
+                            ? "text-[#B34D52]"
+                            : pendingCount > 0 || sub.securityEvents.length > 0
                             ? "text-[#B47B35]"
                             : "text-[#47765D]"
                         }`}
                       >
-                        {pendingCount > 0
+                        {sub.status === "Xaric edilib"
+                          ? "Xaric edilib"
+                          : pendingCount > 0
                           ? `Gözləmədə (${pendingCount} açıq sual)`
                           : sub.status}
                         {sub.securityEvents.length > 0
-                          ? ` · ${sub.securityEvents.length} xəbərdarlıq`
+                          ? ` · ${sub.securityEvents.length} pozuntu`
                           : ""}
                       </span>
                     </td>

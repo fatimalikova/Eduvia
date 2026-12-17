@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  Ban,
   Bookmark,
   CheckCircle2,
   Clock,
@@ -16,6 +17,7 @@ import {
   ExamSubmission,
   SecurityEvent,
   StudentQuestionAnswer,
+  TeacherNotification,
   UserProfile,
 } from "../../types";
 import { BrandMark, getQuestionTypeLabel } from "../BrandMark";
@@ -30,6 +32,10 @@ interface StudentExamRoomProps {
   student: UserProfile;
   isTeacherPreview?: boolean;
   onSubmitExam: (submission: ExamSubmission) => void;
+  onCheatingDetected?: (payload: {
+    submission: ExamSubmission;
+    notification: TeacherNotification;
+  }) => void;
   onExitAfterSubmit: () => void;
 }
 
@@ -38,6 +44,7 @@ export function StudentExamRoom({
   student,
   isTeacherPreview = false,
   onSubmitExam,
+  onCheatingDetected,
   onExitAfterSubmit,
 }: StudentExamRoomProps) {
   const questions = exam.questions;
@@ -62,6 +69,8 @@ export function StudentExamRoom({
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [submittedState, setSubmittedState] = useState<{
     autoSubmitted: boolean;
+    terminatedForCheating?: boolean;
+    terminationReason?: string;
     submission: ExamSubmission;
   } | null>(null);
 
@@ -69,6 +78,11 @@ export function StudentExamRoom({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const secondsLeftRef = useRef(secondsLeft);
   secondsLeftRef.current = secondsLeft;
+  const wasFullscreenRef = useRef(false);
+  const fullscreenGraceUntilRef = useRef(0);
+  const blurTimerRef = useRef<number | null>(null);
+  const securityEventsRef = useRef<SecurityEvent[]>([]);
+  securityEventsRef.current = securityEvents;
 
   const shuffledMatchingChoices = useMemo(() => {
     const map: Record<string, string[]> = {};
@@ -82,28 +96,6 @@ export function StudentExamRoom({
     }
     return map;
   }, [exam.id, questions]);
-
-  const logSecurityEvent = useCallback(
-    (type: SecurityEvent["type"], message: string) => {
-      if (hasSubmittedRef.current || isTeacherPreview) return;
-      const now = new Date().toLocaleTimeString("az-Latn-AZ", {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-      });
-      setSecurityEvents((prev) => [
-        ...prev,
-        {
-          id: `sec-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          type,
-          message,
-          timestamp: now,
-        },
-      ]);
-      setActiveWarning(message);
-    },
-    [isTeacherPreview]
-  );
 
   const isQuestionAnswered = (qId: string): boolean => {
     const q = questions.find((item) => item.id === qId);
@@ -179,7 +171,7 @@ export function StudentExamRoom({
           ? "Avtomatik təhvil"
           : "Təhvil verilib",
         answers: evaluatedAnswers,
-        securityEvents,
+        securityEvents: securityEventsRef.current,
       };
 
       setShowConfirmModal(false);
@@ -196,7 +188,127 @@ export function StudentExamRoom({
       matchingAnswers,
       onSubmitExam,
       questions,
-      securityEvents,
+      student,
+      textAnswers,
+    ]
+  );
+
+  const terminateForCheating = useCallback(
+    (type: SecurityEvent["type"], reason: string) => {
+      if (hasSubmittedRef.current || isTeacherPreview) return;
+      hasSubmittedRef.current = true;
+
+      if (blurTimerRef.current) {
+        window.clearTimeout(blurTimerRef.current);
+        blurTimerRef.current = null;
+      }
+
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+
+      const nowTime = new Date().toLocaleTimeString("az-Latn-AZ", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      });
+      const nowFull = new Date().toLocaleString("az-Latn-AZ", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+
+      const violationEvent: SecurityEvent = {
+        id: `sec-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        type,
+        message: reason,
+        timestamp: nowTime,
+      };
+      const updatedEvents = [...securityEventsRef.current, violationEvent];
+      setSecurityEvents(updatedEvents);
+
+      const recordedAnswers: StudentQuestionAnswer[] = questions.map((q) => {
+        const evaluated = evaluateQuestionAnswer(q, {
+          textAnswer: textAnswers[q.id],
+          matchingMap: matchingAnswers[q.id],
+          calcUnit: calcUnits[q.id],
+          calcWork: calcWork[q.id],
+          fallbackPoints: exam.pointsPerQuestion || 10,
+        });
+        return {
+          ...evaluated,
+          isCorrect: false,
+          earnedPoints: 0,
+          needsManualGrading: false,
+        };
+      });
+
+      const maxScore = recordedAnswers.reduce((sum, a) => sum + a.maxPoints, 0);
+      const usedMinutes = Math.max(
+        1,
+        Math.round((exam.durationMinutes * 60 - secondsLeftRef.current) / 60)
+      );
+      const submissionId = `sub-${Date.now()}`;
+
+      const submission: ExamSubmission = {
+        id: submissionId,
+        examId: exam.id,
+        examTitle: exam.title,
+        subject: exam.subject,
+        studentId: student.id,
+        studentName: student.fullName,
+        studentGrade: student.departmentOrGrade,
+        submittedAt: nowFull,
+        durationUsedMinutes: usedMinutes,
+        totalScore: 0,
+        maxScore,
+        percentage: 0,
+        status: "Xaric edilib",
+        terminationReason: reason,
+        answers: recordedAnswers,
+        securityEvents: updatedEvents,
+      };
+
+      const notification: TeacherNotification = {
+        id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        type: "cheating",
+        studentId: student.id,
+        studentName: student.fullName,
+        studentGrade: student.departmentOrGrade,
+        examId: exam.id,
+        examTitle: exam.title,
+        submissionId,
+        reason,
+        timestamp: nowFull,
+        isRead: false,
+      };
+
+      setShowConfirmModal(false);
+      setActiveWarning(reason);
+      setSubmittedState({
+        autoSubmitted: true,
+        terminatedForCheating: true,
+        terminationReason: reason,
+        submission,
+      });
+
+      if (onCheatingDetected) {
+        onCheatingDetected({ submission, notification });
+      } else {
+        onSubmitExam(submission);
+      }
+    },
+    [
+      calcUnits,
+      calcWork,
+      exam,
+      isTeacherPreview,
+      matchingAnswers,
+      onCheatingDetected,
+      onSubmitExam,
+      questions,
       student,
       textAnswers,
     ]
@@ -204,6 +316,9 @@ export function StudentExamRoom({
 
   const latestSubmitRef = useRef(buildAndSubmit);
   latestSubmitRef.current = buildAndSubmit;
+
+  const latestTerminateRef = useRef(terminateForCheating);
+  latestTerminateRef.current = terminateForCheating;
 
   // Countdown Timer
   useEffect(() => {
@@ -220,51 +335,130 @@ export function StudentExamRoom({
     }
   }, [secondsLeft, submittedState]);
 
-  // Browser-level tab switch / blur / fullscreen exit detection
+  // Browser-level anti-cheating: tab switch, window blur, fullscreen exit, devtools/copy shortcuts
   useEffect(() => {
     if (isTeacherPreview || submittedState) return;
 
     const handleVisibility = () => {
       if (document.hidden && exam.securitySettings.detectTabSwitch) {
-        logSecurityEvent(
+        latestTerminateRef.current(
           "tab_switch",
-          "Diqqət! İmtahan səhifəsindən çıxış qeydə alındı."
+          "Başqa səhifəyə və ya brauzer vərəqinə keçid (Tab dəyişmə) qeydə alındı."
         );
+      }
+    };
+
+    const handleWindowBlur = () => {
+      if (!exam.securitySettings.detectTabSwitch) return;
+      if (Date.now() < fullscreenGraceUntilRef.current) return;
+      if (blurTimerRef.current) {
+        window.clearTimeout(blurTimerRef.current);
+      }
+      blurTimerRef.current = window.setTimeout(() => {
+        if (
+          !document.hasFocus() &&
+          !document.hidden &&
+          Date.now() >= fullscreenGraceUntilRef.current &&
+          !hasSubmittedRef.current
+        ) {
+          latestTerminateRef.current(
+            "window_blur",
+            "İmtahan pəncərəsindən kənara fokus dəyişikliyi qeydə alındı."
+          );
+        }
+      }, 180);
+    };
+
+    const handleWindowFocus = () => {
+      if (blurTimerRef.current) {
+        window.clearTimeout(blurTimerRef.current);
+        blurTimerRef.current = null;
       }
     };
 
     const handleFullscreenChange = () => {
       const fsActive = Boolean(document.fullscreenElement);
       setIsFullscreen(fsActive);
-      if (!fsActive && exam.securitySettings.requireFullscreen) {
-        logSecurityEvent(
+      if (fsActive) {
+        wasFullscreenRef.current = true;
+      } else if (
+        wasFullscreenRef.current &&
+        exam.securitySettings.requireFullscreen &&
+        Date.now() >= fullscreenGraceUntilRef.current
+      ) {
+        latestTerminateRef.current(
           "fullscreen_exit",
-          "Tam ekran rejimindən çıxdınız. Zəhmət olmasa, imtahana qayıdın."
+          "Tam ekran rejimindən icazəsiz çıxış qeydə alındı."
+        );
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      const isCtrlOrMeta = e.ctrlKey || e.metaKey;
+
+      const isDevToolsKey =
+        e.key === "F12" ||
+        (isCtrlOrMeta && e.shiftKey && ["i", "j", "c"].includes(key)) ||
+        (isCtrlOrMeta && key === "u") ||
+        e.key === "PrintScreen";
+
+      if (isDevToolsKey) {
+        e.preventDefault();
+        latestTerminateRef.current(
+          "devtools_attempt",
+          "Tərtibatçı alətləri və ya ekran görüntüsü qısayolundan istifadə cəhdi qeydə alındı."
+        );
+        return;
+      }
+
+      if (
+        exam.securitySettings.restrictCopy &&
+        isCtrlOrMeta &&
+        ["c", "x", "v"].includes(key)
+      ) {
+        e.preventDefault();
+        latestTerminateRef.current(
+          "copy_attempt",
+          key === "v"
+            ? "Kənar mənbədən mətn yapışdırma (Paste) cəhdi qeydə alındı."
+            : "İmtahan mətninin kopyalanması cəhdi qeydə alındı."
         );
       }
     };
 
     document.addEventListener("visibilitychange", handleVisibility);
     document.addEventListener("fullscreenchange", handleFullscreenChange);
+    window.addEventListener("blur", handleWindowBlur);
+    window.addEventListener("focus", handleWindowFocus);
+    window.addEventListener("keydown", handleKeyDown);
 
     return () => {
+      if (blurTimerRef.current) {
+        window.clearTimeout(blurTimerRef.current);
+      }
       document.removeEventListener("visibilitychange", handleVisibility);
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
+      window.removeEventListener("blur", handleWindowBlur);
+      window.removeEventListener("focus", handleWindowFocus);
+      window.removeEventListener("keydown", handleKeyDown);
     };
   }, [
     exam.securitySettings.detectTabSwitch,
     exam.securitySettings.requireFullscreen,
+    exam.securitySettings.restrictCopy,
     isTeacherPreview,
-    logSecurityEvent,
     submittedState,
   ]);
 
   const toggleFullscreen = async () => {
     try {
+      fullscreenGraceUntilRef.current = Date.now() + 800;
       if (!document.fullscreenElement) {
         await (containerRef.current || document.documentElement).requestFullscreen();
+        wasFullscreenRef.current = true;
         setIsFullscreen(true);
-      } else {
+      } else if (!exam.securitySettings.requireFullscreen || isTeacherPreview) {
         await document.exitFullscreen();
         setIsFullscreen(false);
       }
@@ -280,6 +474,48 @@ export function StudentExamRoom({
     const pad = (n: number) => String(n).padStart(2, "0");
     return `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
   };
+
+  // Cheating Termination Screen
+  if (submittedState?.terminatedForCheating) {
+    return (
+      <div className="min-h-screen bg-[#F4EFE8] flex items-center justify-center p-6">
+        <div className="bg-[#FFFFFF] rounded-2xl border border-[#B34D52]/35 max-w-lg w-full p-8 shadow-[0_8px_24px_-4px_rgba(179,77,82,0.14)] text-center flex flex-col items-center gap-5">
+          <div className="w-14 h-14 rounded-full bg-[#F8EDEE] text-[#B34D52] flex items-center justify-center">
+            <Ban className="w-7 h-7" />
+          </div>
+          <div>
+            <span className="inline-block px-3 py-1 rounded-md bg-[#F8EDEE] text-[#B34D52] text-xs font-semibold mb-3">
+              Qayda pozuntusu aşkarlandı
+            </span>
+            <h1 className="text-2xl font-semibold text-[#343033]">
+              İmtahandan xaric edildiniz.
+            </h1>
+            <p className="text-sm text-[#81777A] mt-2 leading-relaxed">
+              {submittedState.terminationReason ||
+                "İmtahan qaydalarına zidd davranış qeydə alındığı üçün sessiya dayandırıldı."}
+            </p>
+          </div>
+
+          <div className="w-full p-4 rounded-xl bg-[#F8EDEE]/60 border border-[#B34D52]/25 text-left text-xs text-[#343033] flex flex-col gap-2">
+            <p className="font-semibold text-[#B34D52]">
+              Nəticə və bildiriş məlumatı:
+            </p>
+            <p className="leading-relaxed text-[#504447]">
+              İmtahan nəticəniz ləğv edildi (<strong>0 bal</strong>) və bu imtahana təkrar girişiniz məhdudlaşdırıldı. Müəlliminizə ({exam.teacherName}) avtomatik olaraq təhlükəsizlik bildirişi göndərildi.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onExitAfterSubmit}
+            className="w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-[#552C3A] hover:bg-[#43222D] text-[#FFFFFF] text-sm font-medium transition-colors"
+          >
+            Nəticələrimə keç
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   // Success screen after submission
   if (submittedState) {
@@ -356,9 +592,27 @@ export function StudentExamRoom({
       onCopy={(e) => {
         if (exam.securitySettings.restrictCopy && !isTeacherPreview) {
           e.preventDefault();
-          logSecurityEvent(
+          latestTerminateRef.current(
             "copy_attempt",
-            "İmtahan mətninin kopyalanması məhdudlaşdırılıb."
+            "İmtahan mətninin kopyalanması cəhdi qeydə alındı."
+          );
+        }
+      }}
+      onCut={(e) => {
+        if (exam.securitySettings.restrictCopy && !isTeacherPreview) {
+          e.preventDefault();
+          latestTerminateRef.current(
+            "copy_attempt",
+            "İmtahan mətninin kəsilməsi (Cut) cəhdi qeydə alındı."
+          );
+        }
+      }}
+      onPaste={(e) => {
+        if (exam.securitySettings.restrictCopy && !isTeacherPreview) {
+          e.preventDefault();
+          latestTerminateRef.current(
+            "copy_attempt",
+            "Kənar mənbədən mətn yapışdırma (Paste) cəhdi qeydə alındı."
           );
         }
       }}
@@ -421,17 +675,28 @@ export function StudentExamRoom({
             )}
             <span className="tabular-nums">
               {securityEvents.length === 0
-                ? "Təhlükəsiz rejim"
-                : `${securityEvents.length} xəbərdarlıq`}
+                ? "Nəzarət aktivdir"
+                : `${securityEvents.length} pozuntu`}
             </span>
           </div>
 
           <button
             type="button"
             onClick={toggleFullscreen}
+            disabled={
+              isFullscreen &&
+              exam.securitySettings.requireFullscreen &&
+              !isTeacherPreview
+            }
             aria-label="Tam ekran rejimi"
-            className="p-2 rounded-lg border border-[#E8E1DB] bg-[#FFFFFF] hover:bg-[#FAF8F5] text-[#343033]"
-            title="Tam ekran rejimi"
+            className="p-2 rounded-lg border border-[#E8E1DB] bg-[#FFFFFF] hover:bg-[#FAF8F5] disabled:opacity-50 text-[#343033]"
+            title={
+              isFullscreen &&
+              exam.securitySettings.requireFullscreen &&
+              !isTeacherPreview
+                ? "İmtahan müddətində tam ekran rejimi məcburidir"
+                : "Tam ekran rejimi"
+            }
           >
             {isFullscreen ? (
               <Minimize2 className="w-4 h-4" />
@@ -453,6 +718,16 @@ export function StudentExamRoom({
           </div>
         </div>
       </header>
+
+      {/* Strict Anti-Cheating Notice */}
+      {!isTeacherPreview && !activeWarning && (
+        <div className="bg-[#FAF8F5] border-b border-[#E8E1DB] px-4 sm:px-8 py-2 text-xs text-[#504447] flex items-center gap-2">
+          <ShieldCheck className="w-3.5 h-3.5 text-[#552C3A] shrink-0" />
+          <span>
+            Nəzarət aktivdir: Başqa vərəqə keçid, pəncərədən çıxış, kopyalama/yapışdırma və ya tərtibatçı alətləri açıldıqda imtahan dərhal dayandırılacaq və müəllimə bildiriş göndəriləcək.
+          </span>
+        </div>
+      )}
 
       {/* Active Security Warning */}
       {activeWarning && (

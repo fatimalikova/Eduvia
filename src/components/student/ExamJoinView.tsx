@@ -7,16 +7,20 @@ import {
   KeyRound,
   ShieldCheck,
 } from "lucide-react";
-import { ExamItem } from "../../types";
+import { ExamItem, ExamSubmission, UserProfile } from "../../types";
 
 interface ExamJoinViewProps {
   exams: ExamItem[];
+  submissions?: ExamSubmission[];
+  student?: UserProfile;
   onStartExam: (exam: ExamItem) => void;
   onCancel: () => void;
 }
 
 export function ExamJoinView({
   exams,
+  submissions = [],
+  student,
   onStartExam,
   onCancel,
 }: ExamJoinViewProps) {
@@ -66,6 +70,32 @@ export function ExamJoinView({
         exam: found,
       });
       return;
+    }
+
+    if (student) {
+      const existingSub = submissions.find(
+        (s) =>
+          s.examId === found.id &&
+          (s.studentId === student.id || s.studentName === student.fullName)
+      );
+      if (existingSub?.status === "Xaric edilib") {
+        setValidationState({
+          status: "error",
+          message:
+            "Qayda pozuntusu səbəbindən bu imtahandan xaric edilmisiniz. Təkrar giriş məhdudlaşdırılıb.",
+          exam: found,
+        });
+        return;
+      }
+      if (existingSub) {
+        setValidationState({
+          status: "error",
+          message:
+            'Siz bu imtahanı artıq tamamlamısınız. Nəticənizə "Nəticələrim" bölməsindən baxa bilərsiniz.',
+          exam: found,
+        });
+        return;
+      }
     }
 
     setValidationState({
@@ -212,7 +242,7 @@ export function ExamJoinView({
             <div className="p-4 rounded-xl bg-[#F2E7E8]/60 text-xs text-[#552C3A] flex items-start gap-2.5">
               <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
-                İmtahan başladıqdan sonra brauzerdə səhifədən çıxış və tam ekran rejimindən çıxma halları qeydə alınacaq və müəllimə təqdim olunacaq.
+                İmtahan başladıqdan sonra brauzer vərəqini dəyişmək, pəncərədən çıxmaq, tam ekran rejimini tərk etmək və ya kopyalama/tərtibatçı alətlərindən istifadə etmək imtahanın dərhal dayandırılmasına və müəllimə bildiriş göndərilməsinə səbəb olacaq.
               </span>
             </div>
 

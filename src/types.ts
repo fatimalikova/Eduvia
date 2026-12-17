@@ -105,9 +105,28 @@ export interface ExamItem {
 
 export interface SecurityEvent {
   id: string;
-  type: "tab_switch" | "fullscreen_exit" | "copy_attempt" | "window_blur";
+  type:
+    | "tab_switch"
+    | "fullscreen_exit"
+    | "copy_attempt"
+    | "window_blur"
+    | "devtools_attempt";
   message: string;
   timestamp: string;
+}
+
+export interface TeacherNotification {
+  id: string;
+  type: "cheating";
+  studentId: string;
+  studentName: string;
+  studentGrade: string;
+  examId: string;
+  examTitle: string;
+  submissionId: string;
+  reason: string;
+  timestamp: string;
+  isRead: boolean;
 }
 
 export interface StudentQuestionAnswer {
@@ -135,7 +154,8 @@ export interface ExamSubmission {
   totalScore: number;
   maxScore: number;
   percentage: number;
-  status: "Təhvil verilib" | "Avtomatik təhvil" | "Yoxlanılır";
+  status: "Təhvil verilib" | "Avtomatik təhvil" | "Yoxlanılır" | "Xaric edilib";
+  terminationReason?: string;
   answers: StudentQuestionAnswer[];
   securityEvents: SecurityEvent[];
   generalFeedback?: string;

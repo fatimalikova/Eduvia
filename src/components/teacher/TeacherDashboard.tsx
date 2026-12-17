@@ -6,28 +6,41 @@ import {
   ClipboardCheck,
   Clock,
   FileText,
+  ShieldAlert,
   Sparkles,
   Upload,
   Users,
 } from "lucide-react";
-import { ExamItem, ExamSubmission, TeacherView, UserProfile } from "../../types";
+import {
+  ExamItem,
+  ExamSubmission,
+  TeacherNotification,
+  TeacherView,
+  UserProfile,
+} from "../../types";
 
 interface TeacherDashboardProps {
   user: UserProfile;
   exams: ExamItem[];
   submissions: ExamSubmission[];
+  notifications?: TeacherNotification[];
   onNavigate: (view: TeacherView) => void;
   onSelectExamForSettings: (examId: string) => void;
   onSelectSubmission: (submissionId: string) => void;
+  onOpenNotification?: (notification: TeacherNotification) => void;
+  onMarkNotificationRead?: (notificationId: string) => void;
 }
 
 export function TeacherDashboard({
   user,
   exams,
   submissions,
+  notifications = [],
   onNavigate,
   onSelectExamForSettings,
   onSelectSubmission,
+  onOpenNotification,
+  onMarkNotificationRead,
 }: TeacherDashboardProps) {
   const totalTests = exams.length;
   const activeTests = exams.filter((e) => e.status === "active").length;
@@ -37,6 +50,7 @@ export function TeacherDashboard({
     (sum, s) => sum + s.answers.filter((a) => a.needsManualGrading).length,
     0
   );
+  const unreadCheatingNotifications = notifications.filter((n) => !n.isRead);
 
   const upcomingExams = exams.filter(
     (e) => e.status === "scheduled" || e.status === "active"
@@ -90,6 +104,68 @@ export function TeacherDashboard({
           </button>
         </div>
       </section>
+
+      {unreadCheatingNotifications.length > 0 && (
+        <section className="rounded-2xl bg-[#F8EDEE] border border-[#B34D52]/35 p-5 flex flex-col gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#FFFFFF] border border-[#B34D52]/25 text-[#B34D52] flex items-center justify-center shrink-0">
+              <ShieldAlert className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-[#B34D52]">
+                Qayda pozuntusu xəbərdarlığı ({unreadCheatingNotifications.length} yeni bildiriş)
+              </p>
+              <p className="text-xs text-[#504447] mt-0.5">
+                İmtahan zamanı qayda pozuntusu qeydə alınan şagirdlər dərhal sessiyadan xaric edilib.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2.5">
+            {unreadCheatingNotifications.slice(0, 3).map((n) => (
+              <div
+                key={n.id}
+                className="bg-[#FFFFFF] rounded-xl border border-[#B34D52]/20 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#343033]">
+                    {n.studentName}{" "}
+                    <span className="text-xs font-normal text-[#81777A]">
+                      ({n.studentGrade}) · {n.examTitle}
+                    </span>
+                  </p>
+                  <p className="text-xs text-[#B34D52] mt-0.5">{n.reason}</p>
+                  <p className="text-[11px] text-[#81777A] mt-0.5 tabular-nums">
+                    {n.timestamp}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {onMarkNotificationRead && (
+                    <button
+                      type="button"
+                      onClick={() => onMarkNotificationRead(n.id)}
+                      className="px-3 py-1.5 rounded-lg border border-[#E8E1DB] text-xs font-medium text-[#343033] hover:bg-[#FAF8F5]"
+                    >
+                      Oxunmuş et
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenNotification
+                        ? onOpenNotification(n)
+                        : onSelectSubmission(n.submissionId)
+                    }
+                    className="px-3 py-1.5 rounded-lg bg-[#B34D52] hover:bg-[#993E43] text-[#FFFFFF] text-xs font-medium"
+                  >
+                    Hesabata bax
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {pendingOpenCount > 0 && (
         <section className="rounded-2xl bg-[#F9F3EA] border border-[#B47B35]/35 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -329,12 +405,18 @@ export function TeacherDashboard({
                       </p>
                       <p
                         className={`text-xs tabular-nums ${
-                          hasPending
+                          sub.status === "Xaric edilib"
+                            ? "text-[#B34D52] font-medium"
+                            : hasPending
                             ? "text-[#B47B35] font-medium"
                             : "text-[#81777A]"
                         }`}
                       >
-                        {hasPending ? "Gözləmədə" : `${sub.percentage}%`}
+                        {sub.status === "Xaric edilib"
+                          ? "Xaric edilib"
+                          : hasPending
+                          ? "Gözləmədə"
+                          : `${sub.percentage}%`}
                       </p>
                     </div>
                   </button>

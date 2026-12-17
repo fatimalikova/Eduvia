@@ -5,6 +5,7 @@ import {
   MaterialItem,
   QuestionItem,
   StudentView,
+  TeacherNotification,
   TeacherView,
   UserProfile,
 } from "./types";
@@ -39,6 +40,7 @@ export default function App() {
   const [exams, setExams] = useState<ExamItem[]>(INITIAL_EXAMS);
   const [submissions, setSubmissions] =
     useState<ExamSubmission[]>(INITIAL_SUBMISSIONS);
+  const [notifications, setNotifications] = useState<TeacherNotification[]>([]);
 
   // Teacher workflow state
   const [teacherView, setTeacherView] = useState<TeacherView>("overview");
@@ -208,6 +210,11 @@ export default function App() {
           setSubmissions((prev) => [sub, ...prev]);
           setStudentSelectedSubId(sub.id);
         }}
+        onCheatingDetected={({ submission, notification }) => {
+          setSubmissions((prev) => [submission, ...prev]);
+          setNotifications((prev) => [notification, ...prev]);
+          setStudentSelectedSubId(submission.id);
+        }}
         onExitAfterSubmit={() => {
           setActiveStudentExam(null);
           setStudentView("results");
@@ -241,6 +248,20 @@ export default function App() {
       (activeExamId && exams.find((e) => e.id === activeExamId)) ||
       exams[0];
 
+    const handleOpenNotification = (notif: TeacherNotification) => {
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === notif.id ? { ...n, isRead: true } : n))
+      );
+      setTeacherSelectedSubId(notif.submissionId);
+      setTeacherView("results");
+    };
+
+    const handleMarkNotificationRead = (notifId: string) => {
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === notifId ? { ...n, isRead: true } : n))
+      );
+    };
+
     return (
       <AppShell
         user={currentUser}
@@ -260,12 +281,18 @@ export default function App() {
         quickActionLabel="Yeni test yarat"
         pageTitle={teacherPageTitle[teacherView]}
         pendingOpenCount={pendingOpenCount}
+        notifications={notifications}
+        onOpenNotification={handleOpenNotification}
+        onMarkAllNotificationsRead={() =>
+          setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
+        }
       >
         {teacherView === "overview" && (
           <TeacherDashboard
             user={currentUser}
             exams={exams}
             submissions={submissions}
+            notifications={notifications}
             onNavigate={(v) => setTeacherView(v)}
             onSelectExamForSettings={(examId) => {
               const target = exams.find((e) => e.id === examId);
@@ -279,6 +306,8 @@ export default function App() {
               setTeacherSelectedSubId(subId);
               setTeacherView("results");
             }}
+            onOpenNotification={handleOpenNotification}
+            onMarkNotificationRead={handleMarkNotificationRead}
           />
         )}
 
@@ -496,6 +525,8 @@ export default function App() {
       {studentView === "join-exam" && (
         <ExamJoinView
           exams={exams}
+          submissions={submissions}
+          student={currentUser}
           onStartExam={(exam) => {
             setStudentSelectedSubId(null);
             setActiveStudentExam(exam);

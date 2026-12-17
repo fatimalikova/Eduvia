@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Clock,
   MessageSquare,
+  ShieldAlert,
   XCircle,
 } from "lucide-react";
 import { ExamItem, ExamSubmission, UserProfile } from "../../types";
@@ -84,6 +85,25 @@ export function StudentResultsView({
             </div>
           </div>
         </section>
+
+        {selected.status === "Xaric edilib" && (
+          <section className="bg-[#F8EDEE] rounded-2xl border border-[#B34D52]/35 p-5 flex items-start gap-3 text-sm text-[#B34D52]">
+            <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5" />
+            <div className="flex flex-col gap-1">
+              <p className="font-semibold">
+                Qayda pozuntusu səbəbindən imtahandan xaric edildiniz və nəticə ləğv edildi (0 bal)
+              </p>
+              {selected.terminationReason && (
+                <p className="text-xs text-[#504447]">
+                  <strong>Səbəb:</strong> {selected.terminationReason}
+                </p>
+              )}
+              <p className="text-xs text-[#81777A]">
+                Bu hadisə barədə müəlliminizə bildiriş göndərilib.
+              </p>
+            </div>
+          </section>
+        )}
 
         {pendingCount > 0 && (
           <section className="bg-[#F9F3EA] rounded-2xl border border-[#B47B35]/35 p-4 flex items-center gap-3 text-sm text-[#B47B35]">
@@ -245,12 +265,24 @@ export function StudentResultsView({
                 className="bg-[#FFFFFF] rounded-2xl border border-[#E8E1DB] p-6 shadow-[0_2px_8px_-2px_rgba(85,44,58,0.04)] flex flex-col justify-between gap-4"
               >
                 <div>
-                  <p className="text-xs text-[#81777A]">
-                    {sub.subject} · {sub.submittedAt}
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs text-[#81777A]">
+                      {sub.subject} · {sub.submittedAt}
+                    </p>
+                    {sub.status === "Xaric edilib" && (
+                      <span className="text-[11px] font-semibold text-[#B34D52] bg-[#F8EDEE] px-2 py-0.5 rounded-md shrink-0">
+                        Xaric edilib
+                      </span>
+                    )}
+                  </div>
                   <h2 className="text-lg font-semibold text-[#343033] mt-1">
                     {sub.examTitle}
                   </h2>
+                  {sub.status === "Xaric edilib" && sub.terminationReason && (
+                    <p className="text-xs text-[#B34D52] mt-1 line-clamp-2">
+                      {sub.terminationReason}
+                    </p>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-4 gap-2 py-3 border-y border-[#E8E1DB] text-xs">

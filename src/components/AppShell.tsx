@@ -1,7 +1,9 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   BarChart3,
+  Bell,
   BookOpen,
+  CheckCheck,
   ClipboardCheck,
   FileText,
   KeyRound,
@@ -10,11 +12,17 @@ import {
   Menu,
   Plus,
   Settings,
+  ShieldAlert,
   Sparkles,
   User,
   X,
 } from "lucide-react";
-import { StudentView, TeacherView, UserProfile } from "../types";
+import {
+  StudentView,
+  TeacherNotification,
+  TeacherView,
+  UserProfile,
+} from "../types";
 import { BrandMark } from "./BrandMark";
 
 interface AppShellProps {
@@ -28,6 +36,9 @@ interface AppShellProps {
   quickActionLabel: string;
   pageTitle: string;
   pendingOpenCount?: number;
+  notifications?: TeacherNotification[];
+  onOpenNotification?: (notification: TeacherNotification) => void;
+  onMarkAllNotificationsRead?: () => void;
   children: React.ReactNode;
 }
 
@@ -42,9 +53,30 @@ export function AppShell({
   quickActionLabel,
   pageTitle,
   pendingOpenCount = 0,
+  notifications = [],
+  onOpenNotification,
+  onMarkAllNotificationsRead,
   children,
 }: AppShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const notifContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const unreadCount = notifications.filter((n) => !n.isRead).length;
+
+  useEffect(() => {
+    if (!notifOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        notifContainerRef.current &&
+        !notifContainerRef.current.contains(e.target as Node)
+      ) {
+        setNotifOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [notifOpen]);
 
   const teacherNav: Array<{
     id: TeacherView;
@@ -289,18 +321,105 @@ export function AppShell({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onQuickAction}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#552C3A] hover:bg-[#43222D] text-[#FFFFFF] text-sm font-medium transition-colors whitespace-nowrap shrink-0"
-          >
-            {user.role === "teacher" ? (
-              <Plus className="w-4 h-4" />
-            ) : (
-              <KeyRound className="w-4 h-4" />
+          <div className="flex items-center gap-2.5 shrink-0">
+            {user.role === "teacher" && (
+              <div className="relative" ref={notifContainerRef}>
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen((prev) => !prev)}
+                  aria-label="Bildirişlər"
+                  className="relative p-2.5 rounded-lg border border-[#E8E1DB] bg-[#FFFFFF] hover:bg-[#FAF8F5] text-[#343033] transition-colors"
+                >
+                  <Bell className="w-4 h-4" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#B34D52] text-[#FFFFFF] text-[10px] font-semibold flex items-center justify-center tabular-nums">
+                      {unreadCount}
+                    </span>
+                  )}
+                </button>
+
+                {notifOpen && (
+                  <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-[#FFFFFF] border border-[#E8E1DB] shadow-[0_12px_32px_-8px_rgba(52,48,51,0.18)] overflow-hidden z-50">
+                    <div className="px-4 py-3 border-b border-[#E8E1DB] flex items-center justify-between gap-2 bg-[#FAF8F5]">
+                      <span className="text-sm font-semibold text-[#343033]">
+                        Bildirişlər ({unreadCount} oxunmamış)
+                      </span>
+                      {unreadCount > 0 && onMarkAllNotificationsRead && (
+                        <button
+                          type="button"
+                          onClick={onMarkAllNotificationsRead}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[#552C3A] hover:underline"
+                        >
+                          <CheckCheck className="w-3.5 h-3.5" />
+                          <span>Hamısını oxu</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="max-h-80 overflow-y-auto divide-y divide-[#E8E1DB]/70">
+                      {notifications.length === 0 ? (
+                        <p className="p-6 text-center text-xs text-[#81777A]">
+                          Hal-hazırda təhlükəsizlik və ya qayda pozuntusu bildirişi yoxdur.
+                        </p>
+                      ) : (
+                        notifications.map((n) => (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={() => {
+                              onOpenNotification?.(n);
+                              setNotifOpen(false);
+                            }}
+                            className={`w-full text-left p-4 flex items-start gap-3 transition-colors ${
+                              !n.isRead
+                                ? "bg-[#F8EDEE]/65 hover:bg-[#F8EDEE]"
+                                : "bg-[#FFFFFF] hover:bg-[#FAF8F5]"
+                            }`}
+                          >
+                            <div className="w-8 h-8 rounded-lg bg-[#FFFFFF] border border-[#B34D52]/25 text-[#B34D52] flex items-center justify-center shrink-0 mt-0.5">
+                              <ShieldAlert className="w-4 h-4" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-semibold text-[#343033] truncate">
+                                  {n.studentName} · {n.studentGrade}
+                                </span>
+                                {!n.isRead && (
+                                  <span className="w-2 h-2 rounded-full bg-[#B34D52] shrink-0" />
+                                )}
+                              </div>
+                              <p className="text-xs text-[#B34D52] font-medium mt-0.5">
+                                İmtahandan xaric edildi
+                              </p>
+                              <p className="text-xs text-[#504447] mt-1 leading-relaxed">
+                                {n.reason}
+                              </p>
+                              <p className="text-[11px] text-[#81777A] mt-1.5 tabular-nums">
+                                {n.examTitle} · {n.timestamp}
+                              </p>
+                            </div>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
-            <span>{quickActionLabel}</span>
-          </button>
+
+            <button
+              type="button"
+              onClick={onQuickAction}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#552C3A] hover:bg-[#43222D] text-[#FFFFFF] text-sm font-medium transition-colors whitespace-nowrap shrink-0"
+            >
+              {user.role === "teacher" ? (
+                <Plus className="w-4 h-4" />
+              ) : (
+                <KeyRound className="w-4 h-4" />
+              )}
+              <span>{quickActionLabel}</span>
+            </button>
+          </div>
         </header>
 
         <main className="flex-1 p-4 sm:p-8 max-w-[1240px] w-full mx-auto">

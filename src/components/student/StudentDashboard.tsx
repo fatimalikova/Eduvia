@@ -46,8 +46,11 @@ export function StudentDashboard({
   );
   const upcomingExams = exams.filter((e) => e.status === "scheduled");
 
-  const statusText = (exam: ExamItem) => {
-    if (completedExamIds.has(exam.id)) {
+  const statusText = (exam: ExamItem, submission?: ExamSubmission) => {
+    if (submission?.status === "Xaric edilib") {
+      return { label: "Xaric edilib", cls: "text-[#B34D52]" };
+    }
+    if (submission) {
       return { label: "Tamamlanıb", cls: "text-[#47765D]" };
     }
     if (exam.status === "active") {
@@ -145,13 +148,25 @@ export function StudentDashboard({
               <span>Son nəticələr</span>
               <Award className="w-4 h-4 text-[#552C3A]" />
             </div>
-            <p className="text-3xl font-semibold text-[#47765D] tabular-nums">
+            <p
+              className={`text-3xl font-semibold tabular-nums ${
+                mySubmissions[0]?.status === "Xaric edilib"
+                  ? "text-[#B34D52]"
+                  : "text-[#47765D]"
+              }`}
+            >
               {mySubmissions[0] ? `${mySubmissions[0].percentage}%` : "—"}
             </p>
-            {mySubmissions[0]?.answers.some((a) => a.needsManualGrading) && (
-              <p className="text-xs text-[#B47B35] mt-1 font-medium">
-                Açıq sual balı gözləmədədir
+            {mySubmissions[0]?.status === "Xaric edilib" ? (
+              <p className="text-xs text-[#B34D52] mt-1 font-medium">
+                Qayda pozuntusu səbəbindən ləğv edilib
               </p>
+            ) : (
+              mySubmissions[0]?.answers.some((a) => a.needsManualGrading) && (
+                <p className="text-xs text-[#B47B35] mt-1 font-medium">
+                  Açıq sual balı gözləmədədir
+                </p>
+              )
             )}
           </div>
         </section>
@@ -177,10 +192,10 @@ export function StudentDashboard({
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {visibleExams.map((exam) => {
-            const st = statusText(exam);
             const alreadySubmitted = mySubmissions.find(
               (s) => s.examId === exam.id
             );
+            const st = statusText(exam, alreadySubmitted);
             const canStart = exam.status === "active" && !alreadySubmitted;
 
             return (
@@ -231,15 +246,21 @@ export function StudentDashboard({
                     <button
                       type="button"
                       onClick={() => onViewSubmission(alreadySubmitted.id)}
-                      className="w-full py-2.5 px-4 rounded-lg border border-[#E8E1DB] bg-[#FAF8F5] hover:bg-[#F2E7E8] text-sm font-medium text-[#552C3A] transition-colors"
+                      className={`w-full py-2.5 px-4 rounded-lg border text-sm font-medium transition-colors ${
+                        alreadySubmitted.status === "Xaric edilib"
+                          ? "border-[#B34D52]/30 bg-[#F8EDEE] hover:bg-[#F2E7E8] text-[#B34D52]"
+                          : "border-[#E8E1DB] bg-[#FAF8F5] hover:bg-[#F2E7E8] text-[#552C3A]"
+                      }`}
                     >
-                      Nəticəyə bax ({alreadySubmitted.percentage}%
-                      {alreadySubmitted.answers.some(
-                        (a) => a.needsManualGrading
-                      )
-                        ? " · Gözləmədə"
-                        : ""}
-                      )
+                      {alreadySubmitted.status === "Xaric edilib"
+                        ? "Nəticəyə bax (Xaric edilib · 0 bal)"
+                        : `Nəticəyə bax (${alreadySubmitted.percentage}%${
+                            alreadySubmitted.answers.some(
+                              (a) => a.needsManualGrading
+                            )
+                              ? " · Gözləmədə"
+                              : ""
+                          })`}
                     </button>
                   ) : (
                     <button
