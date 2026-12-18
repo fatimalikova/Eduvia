@@ -5,6 +5,7 @@ import {
   Award,
   CheckCircle2,
   Clock,
+  Download,
   ShieldAlert,
   TrendingDown,
   TrendingUp,
@@ -12,6 +13,10 @@ import {
 } from "lucide-react";
 import { ExamItem, ExamSubmission } from "../../types";
 import { formatCorrectAnswerDisplay } from "../../utils/examGrading";
+import {
+  exportResultsToExcel,
+  exportSingleSubmissionToExcel,
+} from "../../utils/exportResultsExcel";
 
 interface ResultsAnalyticsViewProps {
   exams: ExamItem[];
@@ -104,14 +109,27 @@ export function ResultsAnalyticsView({
 
     return (
       <div className="flex flex-col gap-6">
-        <button
-          type="button"
-          onClick={() => onSelectSubmission(null)}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#552C3A] hover:underline self-start"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Ümumi nəticələrə qayıt</span>
-        </button>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => onSelectSubmission(null)}
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#552C3A] hover:underline"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Ümumi nəticələrə qayıt</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              exportSingleSubmissionToExcel(selectedSubmission, exams)
+            }
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[#E8E1DB] bg-[#FFFFFF] hover:bg-[#FAF8F5] text-sm font-medium text-[#552C3A] transition-colors"
+          >
+            <Download className="w-4 h-4" />
+            <span>Excel yüklə</span>
+          </button>
+        </div>
 
         {savedToast && (
           <div className="p-4 rounded-xl bg-[#EBF3EE] border border-[#47765D]/30 text-sm text-[#47765D] flex items-center gap-2">
@@ -467,19 +485,37 @@ export function ResultsAnalyticsView({
           </p>
         </div>
 
-        <select
-          value={examFilter}
-          onChange={(e) => setExamFilter(e.target.value)}
-          aria-label="İmtahan üzrə filtr"
-          className="px-3.5 py-2 rounded-lg border border-[#E8E1DB] bg-[#FFFFFF] text-sm text-[#343033] self-start sm:self-auto"
-        >
-          <option value="all">Bütün imtahanlar</option>
-          {exams.map((ex) => (
-            <option key={ex.id} value={ex.id}>
-              {ex.title}
-            </option>
-          ))}
-        </select>
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+          <select
+            value={examFilter}
+            onChange={(e) => setExamFilter(e.target.value)}
+            aria-label="İmtahan üzrə filtr"
+            className="px-3.5 py-2 rounded-lg border border-[#E8E1DB] bg-[#FFFFFF] text-sm text-[#343033]"
+          >
+            <option value="all">Bütün imtahanlar</option>
+            {exams.map((ex) => (
+              <option key={ex.id} value={ex.id}>
+                {ex.title}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            disabled={filteredSubs.length === 0}
+            onClick={() => {
+              const selectedExamTitle =
+                examFilter === "all"
+                  ? "Bütün imtahanlar"
+                  : exams.find((e) => e.id === examFilter)?.title;
+              exportResultsToExcel(filteredSubs, exams, selectedExamTitle);
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#552C3A] hover:bg-[#43222D] disabled:bg-[#E8E1DB] disabled:text-[#81777A] text-[#FFFFFF] text-sm font-medium transition-colors whitespace-nowrap"
+          >
+            <Download className="w-4 h-4" />
+            <span>Excel yüklə</span>
+          </button>
+        </div>
       </div>
 
       {/* 4 Analytics Cards */}
@@ -655,9 +691,26 @@ export function ResultsAnalyticsView({
 
       {/* Results Table */}
       <section className="bg-[#FFFFFF] rounded-2xl border border-[#E8E1DB] p-6 shadow-[0_2px_8px_-2px_rgba(85,44,58,0.04)]">
-        <h2 className="text-lg font-semibold text-[#343033] mb-4">
-          Şagird nəticələri cədvəli
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <h2 className="text-lg font-semibold text-[#343033]">
+            Şagird nəticələri cədvəli
+          </h2>
+          <button
+            type="button"
+            disabled={filteredSubs.length === 0}
+            onClick={() => {
+              const selectedExamTitle =
+                examFilter === "all"
+                  ? "Bütün imtahanlar"
+                  : exams.find((e) => e.id === examFilter)?.title;
+              exportResultsToExcel(filteredSubs, exams, selectedExamTitle);
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-[#E8E1DB] bg-[#FAF8F5] hover:bg-[#F2E7E8] disabled:opacity-50 text-xs font-medium text-[#552C3A] transition-colors whitespace-nowrap"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Excel (.xlsx)</span>
+          </button>
+        </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">

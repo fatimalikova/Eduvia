@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  Download,
   FileText,
   ShieldAlert,
   Sparkles,
@@ -18,6 +19,7 @@ import {
   TeacherView,
   UserProfile,
 } from "../../types";
+import { exportResultsToExcel } from "../../utils/exportResultsExcel";
 
 interface TeacherDashboardProps {
   user: UserProfile;
@@ -366,17 +368,29 @@ export function TeacherDashboard({
 
           {/* Recent Student Activity */}
           <section className="bg-[#FFFFFF] rounded-2xl border border-[#E8E1DB] p-6 shadow-[0_2px_8px_-2px_rgba(85,44,58,0.04)]">
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center justify-between gap-2 mb-4">
               <h2 className="text-base font-semibold text-[#343033]">
                 Son şagird fəaliyyəti
               </h2>
-              <button
-                type="button"
-                onClick={() => onNavigate("results")}
-                className="text-xs font-medium text-[#552C3A] hover:underline"
-              >
-                Nəticələrə bax
-              </button>
+              <div className="flex items-center gap-3 shrink-0">
+                <button
+                  type="button"
+                  disabled={submissions.length === 0}
+                  onClick={() => exportResultsToExcel(submissions, exams)}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#552C3A] hover:underline disabled:opacity-40"
+                  title="Nəticələri Excel (.xlsx) kimi yüklə"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Excel</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate("results")}
+                  className="text-xs font-medium text-[#552C3A] hover:underline"
+                >
+                  Nəticələrə bax
+                </button>
+              </div>
             </div>
 
             <div className="flex flex-col divide-y divide-[#E8E1DB]/70">
